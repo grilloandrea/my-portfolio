@@ -4,6 +4,7 @@
   /* Palette — Atlante di fine estate */
   --color-paper: #f4efe5;
   --color-paper-light: #fff9ef;
+  --color-paper-deep: #e9e0cf;
   --color-ink: #20302a;
   --color-ink-muted: #59665f;
   --color-sage: #71836a;
@@ -14,15 +15,53 @@
   --color-sky: #bfd4cf;
   --color-stone: #d7c7af;
 
+  /* Tinte e inchiostri derivati (contrasto verificato su carta) */
+  --color-ochre-ink: #76530f;
+  --color-sky-ink: #2f5a55;
+  --color-stone-ink: #6a5536;
+  --color-terracotta-soft: #f2ddd3;
+  --color-ochre-soft: #f1e2bf;
+  --color-sage-soft: #dfe6d7;
+  --color-sky-soft: #dfe8e1;
+  --color-on-dark: #fff9ef;
+  --color-on-dark-muted: #d3ddd3;
+  --color-ochre-on-dark: #f0d08a;
+  --color-line: rgb(32 48 42 / 14%);
+  --color-line-soft: rgb(32 48 42 / 8%);
+  --color-line-strong: rgb(32 48 42 / 28%);
+  --color-focus: #9b432d;
+  --color-selection: #e7c77d;
+
   /* Tipografia */
   --font-display: 'Fraunces Variable', georgia, serif;
   --font-body: 'Manrope Variable', system-ui, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: clamp(1.04rem, 1.2vw, 1.16rem);
+  --title-section: clamp(2.1rem, 3.8vw, 3.35rem);
+  --title-hero: clamp(2.55rem, 4.5vw, 4.2rem);
+  --measure: 64ch;
 
-  /* Movimento */
+  /* Forma, profondità, movimento */
+  --radius-sm: 0.4rem;
+  --radius-md: 0.85rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.65rem;
+  --shadow-card: 0 0.35rem 1.1rem rgb(32 48 42 / 7%);
+  --shadow-card-hover: 0 0.9rem 1.9rem rgb(32 48 42 / 13%);
+  --shadow-panel: 0 1.75rem 4rem rgb(32 48 42 / 14%), 0 0.35rem 1rem rgb(32 48 42 / 8%);
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 180ms;
   --duration-base: 360ms;
 
   /* Layout */
-  --content-width: 72rem;
-  --gutter: clamp(1.25rem, 4vw, 3rem);
+  --page-width: 96rem;
+  --panel-width: 41rem;
+  --panel-width-wide: 47rem;
+  --gutter: clamp(1rem, 3.6vw, 3.25rem);
+  --header-height: 4.5rem;
+  --mobile-header-height: 5.25rem;
+  --scene-height: clamp(18rem, 42svh, 24rem);
+  --sheet-overlap: 0.9rem;
 }

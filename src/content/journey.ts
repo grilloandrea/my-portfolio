@@ -1,4 +1,4 @@
-import type { JourneyStop } from './types';
+import type { JourneyStop } from './types.ts';
 
 export const stops = [
   {

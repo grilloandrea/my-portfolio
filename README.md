@@ -2,7 +2,7 @@
 
 Portfolio personale con un diorama 3D low-poly guidato dallo scroll: una piccola auto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti). I testi restano HTML accessibile e leggibile anche senza WebGL.
 
-**Stato:** bootstrap tecnico completato (#1). UI e scena 3D vengono costruite nei prompt successivi.
+**Stato:** #3 completato — contenuti tipizzati, layout editoriale prerenderizzato e design system responsive; la scena 3D arriva dal #4.
 
 ## Requisiti
 
@@ -33,19 +33,22 @@ Apri l'URL stampato da Vite (di solito `http://localhost:5173`).
 | `npm run format`       | Formatta il repo con Prettier                |
 | `npm run test:run`     | Esegue i test Vitest una volta               |
 
-## Struttura iniziale
+## Struttura
 
 ```text
 AGENTS.md              entrypoint e regole per agenti
 docs/                  architettura, arte, contenuti, stato
-src/main.ts            entry client: font e stili globali
-src/shared/            bootstrap e utility condivise
-src/styles/            token e stili base
-index.html             pagina Vite minima
-vite.config.ts         alias "@", config Vitest
+src/main.ts            entry client: font Fontsource e stili globali
+src/content/           dati tipizzati, validazione, placeholder
+src/ui/                renderStatic, escaping HTML, asset SVG
+src/styles/            token, base, layout responsive, componenti
+src/config.ts          base URL, assetUrl, costanti sito
+index.html             template con segnaposto per il prerender
+vite.config.ts         alias "@", plugin prerender, config Vitest
+tests/                 unit contenuti e prerender
 ```
 
-La struttura completa prevista (contenuti, UI, scroll, scena 3D) è descritta in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+La struttura completa prevista (scroll, scena 3D, camera, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Documentazione
 

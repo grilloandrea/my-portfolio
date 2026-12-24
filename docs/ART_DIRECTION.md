@@ -5,40 +5,48 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 
 ## Palette (token in `src/styles/tokens.css`)
 
-| Token                     | Hex       | Uso                                |
-| ------------------------- | --------- | ---------------------------------- |
-| `--color-paper`           | `#f4efe5` | Sfondo UI                          |
-| `--color-paper-light`     | `#fff9ef` | Modali e superfici                 |
-| `--color-ink`             | `#20302a` | Testo principale, ombre            |
-| `--color-ink-muted`       | `#59665f` | Testo secondario (verificare WCAG) |
-| `--color-sage`            | `#71836a` | Vegetazione, dettagli              |
-| `--color-forest`          | `#2f4a3d` | Alberi, titoli secondari           |
-| `--color-terracotta`      | `#c65f3d` | Auto, accenti decorativi           |
-| `--color-terracotta-dark` | `#9b432d` | Testo/pulsanti con contrasto       |
-| `--color-ochre`           | `#d9a441` | Segnali, numerazione, selezione    |
-| `--color-sky`             | `#bfd4cf` | Atmosfera, luce ambiente           |
-| `--color-stone`           | `#d7c7af` | Strada, rocce, architetture        |
+| Token                     | Hex       | Uso                               |
+| ------------------------- | --------- | --------------------------------- |
+| `--color-paper`           | `#f4efe5` | Sfondo UI e pannelli              |
+| `--color-paper-light`     | `#fff9ef` | Card, passaporto, contatti        |
+| `--color-ink`             | `#20302a` | Testo principale, header, bottoni |
+| `--color-ink-muted`       | `#59665f` | Testo secondario (5.25 su carta)  |
+| `--color-sage`            | `#71836a` | Vegetazione, dettagli             |
+| `--color-forest`          | `#2f4a3d` | Tappa contatti, accenti forti     |
+| `--color-terracotta`      | `#c65f3d` | Auto, accenti decorativi          |
+| `--color-terracotta-dark` | `#9b432d` | Testo/link e focus su carta       |
+| `--color-ochre`           | `#d9a441` | Segnali, numerazione, selezione   |
+| `--color-sky`             | `#bfd4cf` | Atmosfera, luce ambiente          |
+| `--color-stone`           | `#d7c7af` | Strada, rocce, architetture       |
 
-Terracotta chiaro mai su testo piccolo; link e focus non dipendono dal solo colore. Niente tema dark.
+- **Inchiostri derivati** (contrasto verificato su carta): `--color-ochre-ink #76530f`, `--color-sky-ink #2f5a55`, `--color-stone-ink #6a5536`.
+- **Superfici tenui**: `--color-paper-deep #e9e0cf`, `--color-terracotta-soft #f2ddd3`, `--color-ochre-soft #f1e2bf`, `--color-sage-soft #dfe6d7`, `--color-sky-soft #dfe8e1`.
+- **Solo tappa contatti**: fondo `--color-forest`, testo `--color-on-dark #fff9ef`, secondario `--color-on-dark-muted #d3ddd3`, etichetta `--color-ochre-on-dark #f0d08a` (6.50 su forest).
+- **Linee e stati**: `--color-line` (14%), `--color-line-soft` (8%), `--color-line-strong` (28%) da ink; `--color-focus #9b432d` (5.67 su carta), `--color-selection #e7c77d`.
+- Terracotta chiaro mai su testo piccolo; link e focus non dipendono dal solo colore. Niente tema dark.
 
 ## Tipografia
 
-- **Fraunces Variable** (OFL-1.1): titoli, numeri editoriali, citazioni; peso 450–600, optical sizing, leggero `SOFT`.
-- **Manrope Variable** (OFL-1.1): body, nav, label, pulsanti; peso 400–750.
-- Titoli fluidi con `clamp()`, body `60–68ch`, interlinea ~1.6, una sola `h1`, gerarchia chiara.
-- Label maiuscole piccole con moderazione; font self-hosted via Fontsource, `font-display: swap`.
+- **Fraunces Variable** (OFL-1.1): titoli, numeri editoriali, citazioni; pesi 500–600, `SOFT 45`, `WONK 0`.
+- **Manrope Variable** (OFL-1.1): body, nav, label, pulsanti; pesi 450–750.
+- Scala fluida: `--title-hero clamp(2.55rem, 4.5vw, 4.2rem)`, `--title-section clamp(2.1rem, 3.8vw, 3.35rem)`, `--text-lg clamp(1.04rem, 1.2vw, 1.16rem)`, `--measure 64ch`.
+- h1 `line-height 1`, tracking `-0.035em`; h2 `1.04`, tracking `-0.028em`; prosa `1.72`, intro `1.64`, body 60–68ch.
+- Label maiuscole 0.63–0.75rem, tracking 0.09–0.13em, con parsimonia. Drop cap Fraunces solo sul primo paragrafo di “Chi sono”.
+- Font self-hosted via Fontsource, `font-display: swap`; una sola `h1`, gerarchia h1 → h2 → h3 → h4.
 
-## UI editoriale
+## UI editoriale (implementata in #3)
 
-- Carta e inchiostro, pannelli solidi, linee sottili, ombre morbide e contenute; niente vetro o glow.
-- Desktop: canvas fixed a viewport, contenuti alternati con safe area; testo e scena non si coprono.
-- Mobile: finestra scena ~40–44svh in alto, contenuti sotto su superficie carta; nessun testo sopra dettagli critici.
-- Card progetto: anteprima, titolo, categoria/anno, sommario, stack; hover/pressed tattili, non “floating glass”.
-- Dialogo progetto: `<dialog>` nativo, desktop due colonne, mobile bottom sheet; focus visibile e ritorno al trigger.
-- Icone SVG locali semplici e coerenti; niente emoji come iconografia.
+- Carta e inchiostro, pannelli solidi, linee sottili, ombre morbide; niente vetro, blur o glow. Testo sempre selezionabile.
+- **Desktop ≥68rem:** scena fissa a viewport sotto header solido da 4.5rem; pannelli carta alternati `data-layout="left|right"`, larghezza 41rem (47rem per Progetti), bordo, raggio 1.65rem, barra accento in alto. Safe area opposta libera per la scena.
+- **Mobile/tablet <68rem:** header compatto 5.25rem (brand + nav a 5 voci), finestra scena fissa in alto `clamp(18rem, 42svh, 24rem)` con bordo carta ricurvo; il contenuto scorre sotto su foglio carta. Contatti come scheda bosco arrotondata.
+- **Card progetto:** anteprima 16:10, poi meta categoria/anno, titolo, sommario, stack; orizzontali da 40rem, verticali sotto. Senza media reali usano tavole SVG editoriali per categoria (`assets.ts`), non screenshot finti.
+- **Dettagli tattili:** passaporto hero con sigillo “AR”, indice competenze a righe, timeline con rail e diamond, cartolina contatti con bordo airmail e timbro. Hover −2px e ombra lieve, transizioni 180–320ms.
+- Focus visibile 3px `--color-focus` con offset 3px; skip link “Vai al contenuto” sempre primo nel DOM; hover mai unico segnale.
+- Icone SVG locali lineari, nessuna emoji. Niente modali o animazioni avanzate prima di #9–#10.
 
 ## Scena 3D
 
+- **#3:** host canvas (`data-scene-host`, canvas vuoto opacità 0) con illustrazione SVG statica provvisoria “Tavola 01” (colline, strada, cinque landmark, auto terracotta, rosa dei venti). Three.js non è ancora importato.
 - Luce direzionale calda + hemisphere cielo/carta, ACES, output sRGB, nebbia chiara discreta; ombre morbide.
 - Materiali opachi/satinati, roughness calibrata; nessun bloom, SSAO o post-processing.
 - Tappe: 1) arco/ingresso e cipressi; 2) studio/officina; 3) deposito con targhe temporali; 4) padiglione/serra progetti; 5) belvedere e cassetta postale.
@@ -47,7 +55,7 @@ Terracotta chiaro mai su testo piccolo; link e focus non dipendono dal solo colo
 
 ## Macchinina
 
-- Piccola coupé/utilitaria senza marchio: carrozzeria terracotta smussata e sagomata, tetto carta, vetri blu-verde scuro, gomme opache, cerchi chiari, paraurti pietra.
+- Piccola coupé/utilitaria senza marchio: carrozzeria terracotta smussata, tetto carta, vetri blu-verde scuro, gomme opache, cerchi chiari, paraurti pietra.
 - Fari caldi appena luminosi; luci posteriori legate a decelerazione/frenata; niente fari abbaglianti.
 - 4 ruote separate: rotazione = distanza/raggio; anteriori sterzanti; rollio da curvatura, beccheggio da pendenza/accelerazione, sospensione minima smorzata.
 - Polvere: pool limitato, solo oltre soglia di velocità, assente in qualità bassa e reduced motion.
@@ -57,7 +65,7 @@ Terracotta chiaro mai su testo piccolo; link e focus non dipendono dal solo colo
 - FOV stabile 35–42°; durante il moto vista posteriore/laterale rialzata con lookahead.
 - Shot di tappa derivati da `layout`: macchina/landmark nella metà opposta al testo; mobile con vista più alta.
 - Smorzamento indipendente dal frame rate; niente shake, zoom o FOV animato.
-- UI: hover −1/2px + ombra lieve; reveal opacità + ≤24px, una volta, stagger breve; easing `cubic-bezier(.22,1,.36,1)`, 320–450ms.
+- UI: hover −2px + ombra lieve; reveal future opacità + ≤24px, una volta, stagger breve; easing `cubic-bezier(.22,1,.36,1)`, 320–450ms.
 - `prefers-reduced-motion`: niente smooth scroll, inerzia, reveal, polvere, ambient; shot statici per tappa.
 
 ## Checklist anti-AI slop
@@ -66,4 +74,4 @@ Vietati: nero cosmico, gradienti viola/blu, neon, glow; glassmorphism e backdrop
 
 ## QA visivo
 
-Viewport: 1440×900, 1366×768, 1280×720, 768×1024, 390×844, 360×800. Verifica: gerarchia, contrasto, overflow, testo selezionabile, auto/landmark visibili, nessuna sovrapposizione testo-scena, console pulita.
+Viewport: 1440×900, 1280×720, 768×1024, 390×844, 360×800. Verifica: gerarchia, contrasto, overflow, testo selezionabile, focus, scene leggibili, nessuna sovrapposizione testo-scena, console pulita.

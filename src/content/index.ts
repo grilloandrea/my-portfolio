@@ -1,7 +1,7 @@
-import { experiences } from './experience';
-import { stops } from './journey';
-import { profile } from './profile';
-import { projects } from './projects';
+import { experiences } from './experience.ts';
+import { stops } from './journey.ts';
+import { profile } from './profile.ts';
+import { projects } from './projects.ts';
 import {
   JOURNEY_LAYOUTS,
   JOURNEY_STOP_KINDS,
@@ -9,7 +9,7 @@ import {
   MEDIA_TYPES,
   PROJECT_CATEGORIES,
   SCENE_ACCENTS,
-} from './types';
+} from './types.ts';
 import type {
   Experience,
   JourneyScene,
@@ -20,7 +20,7 @@ import type {
   Project,
   ProjectLinks,
   RouteHint,
-} from './types';
+} from './types.ts';
 
 export { experiences, profile, projects, stops };
 

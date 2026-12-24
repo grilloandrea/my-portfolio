@@ -1,4 +1,4 @@
-import type { Profile } from './types';
+import type { Profile } from './types.ts';
 
 export const profile = {
   name: 'Andrea Rossi',
