@@ -47,18 +47,19 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 
 ## Scena 3D
 
-- **Stato #5:** scena WebGL2 con 4 draw call: strada in tre mesh (superficie crema `#efe1c9`, spalle in terra `#b9a382`, tratteggio `#927f63`), terreno low-poly a facce piatte, camera follow provvisoria lungo il percorso. La Tavola 01 resta il fallback (anche con WebGL bloccato o contesto perso) e sfuma in 420ms al primo frame riuscito; nessun landmark, scatter o auto ancora.
+- **Stato #6:** scena WebGL2 con strada in tre mesh (superficie crema `#efe1c9`, spalle in terra `#b9a382`, tratteggio `#927f63`), terreno low-poly a facce piatte, macchinina procedurale, polvere pooled e camera follow provvisoria. In alta: 14.314 triangoli statici (16.394 con pool polvere piena), 30 draw call di scena (31 con polvere, ~52–53 col shadow pass). La Tavola 01 resta il fallback e sfuma in 420ms al primo frame riuscito; nessun landmark né scatter ancora.
 - **Cielo e luce:** sfondo e nebbia `#dfe8e1` (`--color-sky-soft`), sole direzionale caldo `#ffe2ba` intensità 2.3 da sinistra-retro, hemisphere cielo `#d9e7e2` / terra `#cbb28c` intensità 0.92; ACES Filmic esposizione 1.0, output sRGB; ombre PCF (mappa 2048 high / 1024 medium, assenti in low), shadow camera orto derivata dal bounds.
-- **Materiali:** `MeshStandardMaterial` opachi/satinati (roughness 0.82–1.0, metalness 0), nessun bloom, SSAO o post-processing. Terreno con colori per vertice (prato `#a9bc90`, salvia `#7d997a`, profondo `#63826c`, paglia `#d8c08a`, sabbia `#d2bb95` vicino alla strada) e `flatShading`; strada liscia con spalle e segnaletica piatte.
+- **Materiali:** `MeshStandardMaterial` senza bloom, SSAO o post-processing; mondo opaco (roughness 0.82–1.0, metalness 0), auto satinata (dettagli in “Macchinina”). Terreno con colori per vertice (prato `#a9bc90`, salvia `#7d997a`, profondo `#63826c`, paglia `#d8c08a`, sabbia `#d2bb95` vicino alla strada) e `flatShading`; strada liscia con spalle e segnaletica piatte.
 - **Camera (#4–#5):** FOV 38 fisso, near 0.1, far 420. Dal #5 follow provvisoria e riutilizzabile (`cameraRig.ts`): vista posteriore/laterale rialzata sul punto a `DriveFrame.progress`, stessi parametri del #4 sulla tappa hero, soggetto nella metà opposta al pannello su desktop (≥68rem) e vista più alta e centrata su mobile; tra tappe con pannelli alterni il lato camera scivola con smorzamento 5.5/s (snap in reduced motion). Shot per tappa, lookahead e composizione definitiva: #8.
-- **Previsto (#6–#7):** tappe 1) arco/ingresso e cipressi; 2) studio/officina; 3) deposito con targhe temporali; 4) padiglione/serra progetti; 5) belvedere e cassetta postale. Rilievo più ricco, scatter seeded (alberi, rocce, erba) con `InstancedMesh`, nuvole e movimento ambientale minimo; nessun testo principale in texture 3D.
+- **Previsto (#7):** tappe 1) arco/ingresso e cipressi; 2) studio/officina; 3) deposito con targhe temporali; 4) padiglione/serra progetti; 5) belvedere e cassetta postale. Rilievo più ricco, scatter seeded (alberi, rocce, erba) con `InstancedMesh`, nuvole e movimento ambientale minimo; nessun testo principale in texture 3D.
 
 ## Macchinina
 
-- Piccola coupé/utilitaria senza marchio: carrozzeria terracotta smussata, tetto carta, vetri blu-verde scuro, gomme opache, cerchi chiari, paraurti pietra.
-- Fari caldi appena luminosi; luci posteriori legate a decelerazione/frenata; niente fari abbaglianti.
-- 4 ruote separate: rotazione = distanza/raggio; anteriori sterzanti; rollio da curvatura, beccheggio da pendenza/accelerazione, sospensione minima smorzata.
-- Polvere: pool limitato, solo oltre soglia di velocità, assente in qualità bassa e reduced motion.
+- **Proporzioni (#6):** coupé senza marchio, lunghezza 4,13 (4,18 con scarico), larghezza 1,91 ai passaruota (2,04 con specchietti), altezza 1,44; passo 2,48 (assi a −1,25/+1,23), carreggiata 1,60, ruote Ø 0,70 (raggio 0,35, gomme 0,276). Muso verso −Z, origine a terra; l'auto poggia sulla strada a `y + 0,065`.
+- **Geometria (#6):** 26 mesh, 7.720 triangoli: 10 mesh statiche fuse per materiale (carrozzeria loft a 14 sezioni, cabina vetrata a 9, tetto a 7, montanti, passaruota, paraurti, fari) + 4 ruote × 4 parti (gomma tornita, canale con 5 razze, fondo scuro, mozzo). 22 caster, nessun auto-ricevimento d'ombra.
+- **Materiali (#6):** carrozzeria terracotta `#b65335` satinata (roughness 0.58, metalness 0.04), passaruota `#8e3c29`; tetto carta `#f1e6d2` (0.84); vetri `#2f4b4b` lucidi (0.24, metalness 0.10); paraurti pietra `#cbb79b`; cerchi e cornici crema `#eadfc8` (0.50, metalness 0.16); mozzi e freccette ocra `#d9a441`; gomme `#252b27` flat (0.96); fari caldi `#fff1d2` emissivi `#ffb457` (1.3), stop `#872017` emissivi `#ff3d1e` (0.35 a riposo → 3.1 in frenata).
+- **Dinamica (#6):** ruote = −distanza/raggio (firmata, retromarcia inclusa); anteriori sterzano ±0,5 rad (28,6°) da `DriveFrame.steering` (positivo = destra); rollio max 5,4° da `speed × steering` (smorzamento 9/s), beccheggio max 2,4° da accelerazione (8/s, la pendenza è già nella terna); stop acceso se decelerazione > 2,4 u/s² e |speed| > 0,18 (12/s). In reduced motion tutto si aggancia al target senza inerzia.
+- **Polvere (#6):** pool fisso di 26 puff `InstancedMesh` (icosaedro smooth, 2.080 triangoli massimi, 1 draw call), solo oltre 2,2 u/s, ritmo 28/s saturo a 12 u/s, vita 0,45–0,8 s accorciata alle alte velocità; dietro le ruote posteriori in avanti, davanti alle anteriori in retromarcia. Assente in qualità bassa e reduced motion; si esaurisce da sola a veicolo fermo.
 
 ## Camera e movimento
 
@@ -66,7 +67,7 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 - Shot di tappa derivati da `layout`: macchina/landmark nella metà opposta al testo; mobile con vista più alta.
 - Smorzamento indipendente dal frame rate; niente shake, zoom o FOV animato.
 - UI: hover −2px + ombra lieve; reveal future opacità + ≤24px, una volta, stagger breve; easing `cubic-bezier(.22,1,.36,1)`, 320–450ms.
-- `prefers-reduced-motion`: niente Lenis, smooth scroll o inerzia 3D; drive e camera si agganciano al target, ancore istantanee; niente reveal, polvere, ambient; shot statici per tappa.
+- `prefers-reduced-motion`: niente Lenis, smooth scroll o inerzia 3D; drive, auto e camera si agganciano al target, ancore istantanee; niente reveal, polvere, ambient; shot statici per tappa.
 
 ## Checklist anti-AI slop
 

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { stops } from '../content/journey.ts';
 import { ScrollDriveSource } from '../drive/ScrollDriveSource.ts';
 import type { ScrollJourney } from '../scroll/ScrollJourney.ts';
+import { createCarAnimator } from './car/animateCar.ts';
+import { createCar } from './car/createCar.ts';
 import { createCameraRig, measureSafeFraction, type CameraViewport } from './cameraRig.ts';
 import { createMaterials, SCENE_COLORS } from './materials.ts';
 import { resolveInitialQuality, type QualityProfile } from './quality.ts';
@@ -15,6 +17,7 @@ import {
 } from './renderer.ts';
 import { ResourceScope } from './resources.ts';
 import { buildRoute, type JourneyRoute } from './route.ts';
+import { createDust } from './world/dust.ts';
 import { createRoad } from './world/road.ts';
 import { createTerrain } from './world/terrain.ts';
 
@@ -52,9 +55,10 @@ function prefersReducedMotion(): boolean {
 
 /**
  * Bootstrap della scena 3D: importata dinamicamente dopo il primo paint.
- * Monta renderer, luci, strada e terreno; il movimento segue lo scroll tramite
- * `ScrollDriveSource` e la camera follow provvisoria, dentro il loop RAF di `ScrollJourney`.
- * Se WebGL2 non è disponibile lascia visibile la tavola SVG e non registra nulla.
+ * Monta renderer, luci, strada, terreno, macchinina e polvere; il movimento segue
+ * lo scroll tramite `ScrollDriveSource` e la camera follow provvisoria, dentro il
+ * loop RAF di `ScrollJourney`. Se WebGL2 non è disponibile lascia visibile la
+ * tavola SVG e non registra nulla.
  */
 export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle {
   const root = options.root ?? document;
@@ -93,16 +97,34 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
     const scene = createScene(route, quality, scope);
     const camera = new THREE.PerspectiveCamera(SCENE_FOV, 1, SCENE_NEAR, SCENE_FAR);
     const rig = createCameraRig(camera, route);
+    const car = createCar(scope);
+    scene.add(car.root);
+    const carAnimator = createCarAnimator(car);
+    scope.defer(() => {
+      carAnimator.dispose();
+    });
+    const isReducedMotion = (): boolean => scroll?.reducedMotion ?? prefersReducedMotion();
+    const dust = createDust({
+      seed: route.seed,
+      quality,
+      scope,
+      reducedMotion: isReducedMotion,
+    });
+    if (dust.mesh) {
+      scene.add(dust.mesh);
+    }
     const drive = new ScrollDriveSource({
       route,
       getTargetU: () => scroll?.targetU ?? 0,
-      reducedMotion: () => scroll?.reducedMotion ?? prefersReducedMotion(),
+      reducedMotion: isReducedMotion,
     });
 
     let ready = false;
     let contextLost = false;
     let viewportKey = '';
     let progressLabel = '';
+    let dustLabel = '';
+    let brakingLabel = '';
     let lastFrame = drive.update(0);
 
     const publishProgress = (progress: number): void => {
@@ -112,7 +134,23 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
         host.dataset.sceneProgress = label;
       }
     };
+    const publishDust = (active: number): void => {
+      const label = String(active);
+      if (label !== dustLabel) {
+        dustLabel = label;
+        host.dataset.sceneDust = label;
+      }
+    };
+    const publishBraking = (braking: boolean): void => {
+      const label = braking ? 'true' : 'false';
+      if (label !== brakingLabel) {
+        brakingLabel = label;
+        host.dataset.carBraking = label;
+      }
+    };
     publishProgress(lastFrame.progress);
+    publishDust(0);
+    publishBraking(false);
 
     const markReady = (): void => {
       if (!ready) {
@@ -121,23 +159,27 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
       }
     };
 
-    /** Avanza drive e camera, aggiorna l'attributo di stato e disegna; true se servono altri frame. */
+    /** Avanza drive, camera, auto e polvere, aggiorna lo stato e disegna; true se servono altri frame. */
     const applyFrame = (deltaSeconds: number, snap: boolean): boolean => {
       lastFrame = drive.update(deltaSeconds);
       rig.update(lastFrame, deltaSeconds, snap);
+      carAnimator.update(lastFrame, deltaSeconds, snap);
+      const dustActive = dust.update(lastFrame, deltaSeconds, snap);
       publishProgress(lastFrame.progress);
+      publishDust(dust.activeCount);
+      publishBraking(carAnimator.isBraking);
       if (!contextLost) {
         renderer.render(scene, camera);
         markReady();
       }
-      return !drive.isSettled || !rig.isSettled;
+      return !drive.isSettled || !rig.isSettled || !carAnimator.isSettled || dustActive;
     };
 
     const onFrame = (deltaSeconds: number): boolean => {
       if (disposed) {
         return false;
       }
-      return applyFrame(deltaSeconds, scroll?.reducedMotion ?? prefersReducedMotion());
+      return applyFrame(deltaSeconds, isReducedMotion());
     };
 
     const readRem = (): number => {
@@ -170,7 +212,7 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
         rig.setViewport(viewport);
       }
       if (!contextLost) {
-        applyFrame(0, false);
+        applyFrame(0, isReducedMotion());
       }
     };
 

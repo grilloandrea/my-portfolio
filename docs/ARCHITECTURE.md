@@ -2,8 +2,8 @@
 
 ## Stato e principi
 
-- **Presente (#1–#5):** `index.html`, `vite.config.ts`, `src/main.ts`, `src/content/*`, `src/config.ts`, `src/ui/{renderStatic,html,assets,navigation,progress}.ts`, `src/scroll/{ScrollJourney,anchors}.ts`, `src/drive/{DriveSource,ScrollDriveSource}.ts`, `src/scene/*` (route, renderer, qualità, materiali, lifecycle, `cameraRig`, strada, terreno, entry), `src/styles/*`, `tests/{content,renderStatic,route,anchors,drive,cameraRig}.test.ts`.
-- **Previsto (#6+):** macchinina, landmark/scatter, camera cinematografica, dialoghi, motion, E2E, workflow. Non assumere che esistano prima del prompt che li crea.
+- **Presente (#1–#6):** `index.html`, `vite.config.ts`, `src/main.ts`, `src/content/*`, `src/config.ts`, `src/ui/{renderStatic,html,assets,navigation,progress}.ts`, `src/scroll/{ScrollJourney,anchors}.ts`, `src/drive/{DriveSource,ScrollDriveSource}.ts`, `src/scene/*` (route, renderer, qualità, materiali, lifecycle, `cameraRig`, strada, terreno, entry), `src/scene/car/{createCar,animateCar}.ts`, `src/scene/world/dust.ts`, `src/styles/*`, `tests/{content,renderStatic,route,anchors,drive,cameraRig,car,dust}.test.ts`.
+- **Previsto (#7+):** landmark/scatter, camera cinematografica, dialoghi, motion, E2E, workflow. Non assumere che esistano prima del prompt che li crea.
 - `src/content` contiene dati, tipi e validazione: non importa Three.js, DOM o config. `src/scene` e `src/drive` non possiedono contenuti editoriali: leggono `stops` e la route.
 - `src/scroll/anchors.ts` è puro (niente DOM/Three). `src/ui` rende HTML statico e aggiunge interazioni progressive; `navigation.ts` e `progress.ts` leggono lo snapshot di `ScrollJourney`.
 - `src/styles` è mobile-first: breakpoint desktop `68rem`, card/passaporto compatti da `40rem`. I moduli importati da `vite.config.ts` usano estensioni `.ts` esplicite; `src/content` e `src/ui` restano senza dipendenze DOM.
@@ -16,20 +16,20 @@ template index.html (<!--app-head-->, <!--app-html-->) + content
 
 src/main.ts (subito): font + CSS + ScrollJourney(stops) -> initNavigation + initScrollProgress
   -> dopo il primo paint (doppio rAF + requestIdleCallback): import('./scene/createJourney.ts')
-     -> buildRoute(stops) -> scroll.setStopProgress(stop.progress) -> renderer + luci + road + terrain
-     -> ScrollDriveSource + cameraRig + scroll.addFrameListener -> primo frame -> data-scene-state="ready"
+     -> buildRoute(stops) -> scroll.setStopProgress(stop.progress) -> renderer + luci + road + terrain + car + dust
+     -> ScrollDriveSource + cameraRig + carAnimator + scroll.addFrameListener -> primo frame -> data-scene-state="ready"
      -> WebGL2 assente / contesto perso / import fallito -> resta [data-scene-fallback] (Tavola 01)
 
-scroll -> drive -> camera (loop RAF unico di ScrollJourney):
+scroll -> drive -> camera, auto, polvere (loop RAF unico di ScrollJourney):
   ancore DOM [data-stop] --(top, scroll-margin-top)--> anchors.ts -> AnchorLayout (scrollY, progress)
   window.scrollY + AnchorLayout --mapScrollToU / findActiveAnchorIndex--> ScrollSnapshot
      { scrollY, maxScroll, progress, targetU, activeId, activeIndex }      [nessuno smorzamento]
         |-- subscribe --> navigation.ts (aria-current, hash, focus) + progress.ts (barra header)
-        |-- targetU ----> ScrollDriveSource.getTargetU() -> DriveFrame -> cameraRig.update() -> render
-        `-- addFrameListener(dt) -> true finché drive o camera non sono assestati (poi il loop si ferma)
+        |-- targetU ----> ScrollDriveSource.getTargetU() -> DriveFrame -> rig + carAnimator + dust -> render
+        `-- addFrameListener(dt) -> true finché drive, camera, auto o polvere non sono assestati (poi il loop si ferma)
 ```
 
-- **UI vs 3D:** menu, focus e barra seguono lo scroll reale; solo il movimento 3D (drive + camera) è smorzato.
+- **UI vs 3D:** menu, focus e barra seguono lo scroll reale; solo il movimento 3D (drive, camera, auto) è smorzato.
 - **Loop RAF unico:** vive in `ScrollJourney`; parte su input/scroll e si ferma a riposo (nessun rAF pendente da fermo). `visibilitychange` cancella il RAF con tab nascosto e riallinea alla ripartenza. Lenis 1.3.32 è integrato con `autoRaf: false` e `raf(time)` nel loop; a fine animazione chiede solo 2 rAF one-shot (`scrollend`).
 - **Lenis:** `smoothWheel: true`, `syncTouch: false`, `smoothKeyboard: false`, `anchors: false` (i click passano da `navigation.ts`), `lerp: 0.09`, `respectReducedMotion: true`. Touch e tastiera restano nativi. Con `prefers-reduced-motion` Lenis non viene creato: scroll e ancore istantanei, drive e camera si agganciano al target; il toggle a runtime crea/disfa Lenis.
 - **Niente `scroll-behavior: smooth` CSS:** lo smooth scroll è solo di Lenis/navigation; refresh, scroll restoration e ancore native restano immediati (senza JS i link `#id` funzionano nativamente).
@@ -46,14 +46,21 @@ scroll -> drive -> camera (loop RAF unico di ScrollJourney):
 - **`ui/progress.ts`:** inietta in `[data-site-header]` una barra decorativa `aria-hidden` (`.scroll-progress > .scroll-progress__bar`, `scaleX` senza transizioni) guidata da `snapshot.progress`.
 - **`main.ts`:** avvia `ScrollJourney`, `initNavigation`, `initScrollProgress` subito; la scena resta lazy e riceve `scroll`; `import.meta.hot.dispose` libera scena, UI e scroll engine.
 
-## Scena 3D: route, lifecycle, budget (#4)
+## Macchinina e polvere (#6)
+
+- **`car/createCar.ts`:** coupé procedurale (4,13×1,91×1,44; passo 2,48; ruote r 0,35). 10 mesh statiche fuse per materiale con `mergeGeometries` (`three/addons/utils/BufferGeometryUtils`) + 4 ruote × 4 mesh (gomma, cerchio a 5 razze, fondo, mozzo) = 26 mesh, 7.720 tris, 22 caster, nessun `receiveShadow` sul veicolo. `CarRig { root, body, wheels[4], tailMaterial, wheelRadius }`; palette `CAR_COLORS`, luci `CAR_LIGHTING`.
+- **`car/animateCar.ts`:** `createCarAnimator(car)` legge `DriveFrame` senza modificarlo. Posa a `position.y + ROAD.surfaceLift` con terna X=destra, Y=normale alla pendenza, Z=−forward; ruote `wheelAngle = −distance / radius` (distanza integrata da `speed × dt`); anteriori `−steering × 0,5 rad`; rollio ≤5,4° (9/s), beccheggio ≤2,4° (8/s), stop (decelerazione >2,4 u/s², 12/s); `snap` aggancia tutto, `isSettled` ferma il loop. Nessuna allocazione per frame.
+- **`world/dust.ts`:** `createDust({ seed, quality, scope, reducedMotion })` → `InstancedMesh` fisso (26 puff, icosaedro smooth 80 tris, 1 draw call, trasparente 0.40). Solo oltre 2,2 u/s; emissione 28/s satura a 12 u/s; vita 0,45–0,8 s ridotta fino a 0,28 alle alte velocità; dietro le ruote posteriori in avanti, davanti alle anteriori in retromarcia. Seed deterministico; `snap`/reducedMotion/qualità `low` → pool vuoto; `update()` true finché restano puff.
+- **Integrazione (`createJourney.ts`):** auto e polvere nello scope; `applyFrame` aggiorna drive → rig → carAnimator → dust e prosegue il loop finché uno non è assestato; pubblica `data-scene-dust` e `data-car-braking` (solo su cambio) oltre a `data-scene-progress`. `DriveFrame` e `DriveSource` invariati.
+
+## Scena 3D: route, lifecycle, budget (#4–#6)
 
 - **Route (`route.ts`):** `buildRoute(stops)` puro. Prima tappa all'origine; hint `route` delle successive = tratto in arrivo: `length` (default 20), `turn` in radianti (default 0, positivo = destra/+X), `rise` (default 0); hint non validi → default. Catmull-Rom **centripeta** (`arcLengthDivisions = 64 × tratti`); stop frame con `position`, `tangent`, `right`, `heading`, `progress` ad arco, `distance`, `seed` = somma seed. Estensioni 9 u in ingresso e 10 u in uscita; `sampleAt`, `sampleAtDistance` (clamp + ricerca binaria + lerp), `getStop`, `bounds`. Una tappa → tratto rettilineo di default.
 - **Strada (`world/road.ts`):** 3 mesh dai campioni: superficie 4.8 u (lift +0.065), spalle 1.15 u (+0.05 → 0), tratteggio 1.45 u ogni 3.4 u (+0.082); UV `v = distanza × 0.22`. **Terreno (`world/terrain.ts`):** griglia XZ con margine 30 u; piano a `yCurva − 0.04` entro corridoio+0.6 u, blend 10 u verso value-noise deterministico (seed, hash `Math.imul`); colori per vertice, `flatShading`.
 - **Renderer e luce (`renderer.ts`, `materials.ts`, `createJourney.ts`):** WebGL2 sul canvas; `SRGBColorSpace`, `ACESFilmicToneMapping` esposizione 1.0, `PCFShadowMap`; sfondo/nebbia `#dfe8e1`, sole `#ffe2ba` 2.3 + `HemisphereLight` 0.92; FOV 38, near 0.1, far 420; shadow camera orto dal bounds. Render su primo frame, frame del loop, resize e restore; `data-scene-progress` sul host per QA.
 - **Qualità iniziale (`quality.ts`):** `low` (Save-Data, deviceMemory ≤2, core ≤2): DPR 1.25, no antialias/ombre, celle 4.0; `medium` (pointer coarse, viewport <68rem, memoria ≤4, core ≤4): DPR 1.5, ombre 1024, celle 3.2; `high`: DPR 1.75, ombre 2048, celle 2.6. Riduzione adattiva: #11.
 - **Lifecycle (`resources.ts`, `createJourney.ts`):** `ResourceScope` LIFO, `dispose()` idempotente; `forceContextLoss` dopo `dispose`; `import.meta.hot.dispose` in `main.ts` e `createJourney.ts`. `data-scene-state`: `loading` → `ready` (crossfade 420ms) o `fallback`. `webglcontextlost` → fallback (drive aggiornato senza render), `restored` → nuovo render. Import scena fallito → fallback + `console.warn`.
-- **Budget misurato (5 tappe):** route 89.15 u, 273 campioni; high 6.594 triangoli (terreno 4.900 + strada 1.694), 4 draw call, shadow map 2048; medium 4.974; low 3.806. Chunk: main 39.91 kB (12.33 kB gzip, con Lenis), scena lazy 563.17 kB (141.88 kB gzip).
+- **Budget misurato (5 tappe):** route 89.15 u, 273 campioni; auto 26 mesh, 7.720 triangoli, 22 caster (10 draw call statiche + 16 ruote); polvere 26 puff, 2.080 triangoli potenziali, 1 draw call. High 14.314 triangoli statici (16.394 con pool piena), 30 draw call di scena (31 con polvere, ~52–53 col shadow pass), shadow map 2048; medium 12.694 (+2.080); low 11.526 senza polvere e senza ombre. Chunk: main 39.91 kB (12.32 kB gzip, con Lenis), scena lazy 616.34 kB (158.76 kB gzip, con Three, auto e polvere).
 
 ## Prerender e UI statica (#3)
 
@@ -93,9 +100,9 @@ JourneyHandle  { dispose(): void }
 | scroll  | `ScrollJourney.ts`, `anchors.ts`                                                                                                             | Misura ancore, mappatura scroll → u, snapshot, Lenis, RAF unico  |
 | drive   | `DriveSource.ts`, `ScrollDriveSource.ts`                                                                                                     | Contratto e inseguimento critico dello scroll                    |
 | scene   | `createJourney.ts`, `route.ts`, `renderer.ts`, `cameraRig.ts`, `quality.ts`, `resources.ts`, `materials.ts`                                  | Entry dinamico, curva, renderer, follow camera, qualità, cleanup |
-| world   | `world/road.ts`, `world/terrain.ts`; `createWorld.ts`, `scatter.ts`, `landmarks.ts`, `ambient.ts`, `dust.ts` (#7)                            | Strada e terreno; poi landmark e atmosfera                       |
-| car     | `car/createCar.ts`, `car/animateCar.ts` (#6)                                                                                                 | Low-poly procedurale, ruote, sterzo, rollio, luci                |
-| tests   | `tests/{content,renderStatic,route,anchors,drive,cameraRig}.test.ts`; E2E #12                                                                | Unit contenuti, prerender, route, ancore, drive, camera          |
+| world   | `world/road.ts`, `world/terrain.ts`, `world/dust.ts`; `createWorld.ts`, `scatter.ts`, `landmarks.ts`, `ambient.ts` (#7)                      | Strada, terreno e polvere; poi landmark e atmosfera              |
+| car     | `car/createCar.ts`, `car/animateCar.ts`                                                                                                      | Low-poly procedurale, ruote, sterzo, rollio, luci                |
+| tests   | `tests/{content,renderStatic,route,anchors,drive,cameraRig,car,dust}.test.ts`; E2E #12                                                       | Unit contenuti, prerender, route, ancore, drive, camera, auto    |
 | scripts | `scripts/copy-licenses.mjs`, `scripts/capture-og.mjs` (#12–#13)                                                                              | Licenze in build, OG image locale                                |
 
 ## Scalabilità
@@ -108,12 +115,13 @@ JourneyHandle  { dispose(): void }
 
 - Import dinamico di Three dopo il primo paint; WebGL2 assente, contesto perso o import fallito lasciano la Tavola 01, mentre scroll, menu e barra restano attivi. `prefers-reduced-motion` e `Save-Data` guidano qualità, Lenis e inerzia 3D.
 - DPR limitato dal tier (1.75 / 1.5 / 1.25); resize via ResizeObserver + `window.resize`: nuova proiezione, nuovo viewport camera, nuovo frame. Un solo loop RAF in `ScrollJourney`, pausa con `document.hidden`; #11 aggiungerà riduzione adattiva e recupero.
-- `InstancedMesh` per scatter, materiali/geometrie condivisi, una shadow map, nessun post-processing. Budget: ~60 fps desktop integrato, ~30 fps mobile; ≤150k triangoli e ≤100 draw call in alta (oggi 6.594 triangoli e 4 draw call).
+- `InstancedMesh` per polvere e scatter, materiali/geometrie condivisi, una shadow map, nessun post-processing. Budget: ~60 fps desktop integrato, ~30 fps mobile; ≤150k triangoli e ≤100 draw call in alta (oggi 14.314 triangoli statici, 16.394 con polvere, 30–31 draw call di scena, ~52–53 col shadow pass).
 - Cleanup di observer, listener, geometrie, materiali e renderer con `ResourceScope`/cleanup LIFO; `dispose()` idempotente e `import.meta.hot.dispose` per HMR.
 
 ## Test e verifiche
 
 - `npm run typecheck`, `npm run lint`, `npm run lint:css`, `npm run format:check`, `npm run test:run`, `npm run build`.
-- Unit (53 test): `content` (13), `renderStatic` (7), `route` (10), `anchors` (8: mapping, clamp, ancore non uniformi, monotonia, tappa singola, resize desktop→mobile→viewport), `drive` (9: aggancio iniziale, smorzamento critico, frame rate, clamp/NaN, retromarcia, reduced motion, dispose, integrazione ancore), `cameraRig` (6: safe area, hero, compatto, percorso, cambio lato continuo, input invalidi).
-- Verifiche #5 (Chrome headless CDP, preview): scroll lento/veloce/reverse con menu e barra sincroni allo scroll reale, drive smorzato senza NaN; salto da menu con focus e hash; refresh a metà pagina (con hash e scroll restoration) istantaneo e coerente; resize 1440×900 → 1100×760 → 390×844 → 1440×900 con ancore ricalcolate e contatto a `u = 1`; touch nativo mobile (nessun `lenis.touch`) fino a contatti; reduced motion senza classe `lenis`, salti istantanei; pausa con tab nascosto; fallback WebGL con navigazione attiva; HMR dev. Console senza errori né warning; loop RAF pendente 0 da fermo (solo one-shot Lenis a fine animazione).
+- Unit (69 test): `content` (13), `renderStatic` (7), `route` (10), `anchors` (8), `drive` (9), `cameraRig` (6), `car` (10: struttura/ingombri, posa e pendenza, ruote avanti/retro, sterzo, rollio/beccheggio, stop, snap, input invalidi/dispose, integrazione drive), `dust` (6: low, soglia/riposo, capacità, direzione avanti/retro, reduced/snap, determinismo/NaN).
+- Verifiche #5 (Chrome headless CDP, preview): scroll lento/veloce/reverse con menu e barra sincroni, drive smorzato senza NaN; salto da menu con focus e hash; refresh a metà pagina istantaneo; resize e touch nativo mobile; reduced motion senza `lenis`; pausa tab nascosto; fallback WebGL; HMR dev; 0 rAF pendenti da fermo.
+- Verifiche #6 (Chrome headless CDP, preview + dev): avanti/indietro con polvere fino a 16–17 puff e luci stop in decelerazione, riposo con `dust 0`, stop off e 0 rAF; salti a Esperienze/Progetti con polvere e stop, auto visibile su hero/about/progetti e mobile; reduced motion e qualità bassa senza polvere e senza inerzia; 3 round di stress con heap GC stabile (19,5 MB, +40 KB/round) e DOM/listener invariati; resize 1100×760 → 390×844 → 1440×900 stabile; 6 reload HMR (auto e polvere) con 1 canvas, 1 barra, 0 errori. Dettagli in `docs/STATUS.md`.
 - Non dichiarare metriche non misurate; registrarle in `docs/STATUS.md` in modo sintetico.
