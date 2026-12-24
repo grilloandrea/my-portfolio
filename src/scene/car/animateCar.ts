@@ -3,20 +3,24 @@ import type { DriveFrame } from '../../drive/DriveSource.ts';
 import { ROAD } from '../world/road.ts';
 import { CAR_LIGHTING, type CarRig } from './createCar.ts';
 
-/** Taratura visiva della vettura: limiti, smorzamenti e soglie di frenata. */
+/**
+ * Taratura visiva del camper: limiti, smorzamenti e soglie di frenata.
+ * Il baricentro un po' più alto del van concede qualche grado in più di
+ * rollio e beccheggio, con smorzamenti leggermente più morbidi.
+ */
 export const CAR_DYNAMICS = {
-  /** Angolo massimo delle ruote anteriori (rad) con sterzo normalizzato a ±1. */
-  maxSteerAngle: 0.5,
+  /** Angolo massimo delle ruote anteriori (rad, ~26.4°) con sterzo normalizzato a ±1. */
+  maxSteerAngle: 0.46,
   /** Velocità (unità/s) a cui il carico laterale satura il rollio. */
   rollSpeedRef: 8,
-  /** Rollio massimo (rad, ~5.4°): limite invalicabile anche in curve strette. */
-  maxRoll: 0.095,
-  rollDamping: 9,
+  /** Rollio massimo (rad, ~6.0°): limite invalicabile anche in curve strette. */
+  maxRoll: 0.105,
+  rollDamping: 7.5,
   /** Accelerazione (unità/s²) a cui il beccheggio satura. */
   pitchAccelRef: 9,
-  /** Beccheggio massimo (rad, ~2.4°): affonda in frenata, si alleggerisce in accelerazione. */
-  maxPitch: 0.042,
-  pitchDamping: 8,
+  /** Beccheggio massimo (rad, ~2.9°): affonda in frenata, si alleggerisce in accelerazione. */
+  maxPitch: 0.05,
+  pitchDamping: 7,
   /** Frenata: accelerazione contraria al moto oltre la soglia, con velocità minima. */
   brakeMinDecel: 2.4,
   brakeMinSpeed: 0.18,
@@ -80,7 +84,7 @@ export function computeBrakeTarget(speed: number, acceleration: number): number 
 }
 
 /**
- * Animatore della macchinina: legge `DriveFrame` e aggiorna posa sul percorso,
+ * Animatore del camper: legge `DriveFrame` e aggiorna posa sul percorso,
  * ruote (rotazione = distanza / raggio, sterzo dalle ruote anteriori), rollio,
  * beccheggio e luce di stop. Nessuna fisica: tutti gli stati sono smorzati in
  * modo indipendente dal frame rate; con `snap` si agganciano al target.

@@ -14,7 +14,7 @@ import {
   createCarAnimator,
   type CarAnimator,
 } from '@/scene/car/animateCar';
-import { CAR_LIGHTING, CAR_SPEC, createCar, type CarRig } from '@/scene/car/createCar';
+import { CAR_COLORS, CAR_LIGHTING, CAR_SPEC, createCar, type CarRig } from '@/scene/car/createCar';
 
 const route = buildRoute(stops);
 const STEP = 1 / 60;
@@ -91,8 +91,27 @@ function countMeshes(car: CarRig): { meshes: number; triangles: number; casters:
   return { meshes, triangles, casters };
 }
 
+function staticMesh(staticGroup: THREE.Object3D | undefined, name: string): THREE.Mesh {
+  const mesh = staticGroup?.getObjectByName(name);
+  if (!(mesh instanceof THREE.Mesh)) {
+    throw new Error(`Mesh statica mancante: ${name}`);
+  }
+  return mesh;
+}
+
+function staticMaterial(
+  staticGroup: THREE.Object3D | undefined,
+  name: string,
+): THREE.MeshStandardMaterial {
+  const material = staticMesh(staticGroup, name).material;
+  if (!(material instanceof THREE.MeshStandardMaterial)) {
+    throw new Error(`Materiale statico mancante: ${name}`);
+  }
+  return material;
+}
+
 describe('createCar', () => {
-  it('costruisce una coupé procedurale completa con 4 ruote separate', () => {
+  it('costruisce un camper compatto procedurale con 4 ruote separate', () => {
     const scope = new ResourceScope();
     const car = createCar(scope);
 
@@ -108,20 +127,67 @@ describe('createCar', () => {
     expect(rears).toHaveLength(2);
     expect(new Set(car.wheels.map((wheel) => wheel.spinner)).size).toBe(4);
     for (const wheel of car.wheels) {
+      // Le ruote stanno sulla radice (non sul corpo che rolla/beccheggia).
+      expect(wheel.pivot.parent).toBe(car.root);
       expect(wheel.pivot.position.y).toBeCloseTo(CAR_SPEC.wheelRadius, 6);
       expect(wheel.pivot.position.x).toBeCloseTo(wheel.side * CAR_SPEC.trackHalf, 6);
       expect(wheel.pivot.position.z).toBeCloseTo(
         wheel.front ? CAR_SPEC.frontAxleZ : CAR_SPEC.rearAxleZ,
         6,
       );
+      // La gomma tocca esattamente il piano stradale locale (y = 0).
+      const tireMesh = wheel.spinner.getObjectByName('car-tire');
+      expect(tireMesh).toBeInstanceOf(THREE.Mesh);
+      if (tireMesh instanceof THREE.Mesh) {
+        tireMesh.geometry.computeBoundingBox();
+        expect(tireMesh.geometry.boundingBox?.min.y).toBeCloseTo(-CAR_SPEC.wheelRadius, 5);
+        expect(tireMesh.geometry.boundingBox?.max.y).toBeCloseTo(CAR_SPEC.wheelRadius, 5);
+        expect(wheel.pivot.position.y + (tireMesh.geometry.boundingBox?.min.y ?? 0)).toBeCloseTo(
+          0,
+          5,
+        );
+      }
     }
+    expect(CAR_SPEC.rearAxleZ - CAR_SPEC.frontAxleZ).toBeCloseTo(CAR_SPEC.wheelbase, 6);
 
     const stats = countMeshes(car);
-    // 10 mesh statiche fuse per materiale + 4 ruote × 4 parti.
-    expect(stats.meshes).toBe(26);
-    expect(stats.triangles).toBeGreaterThan(4000);
-    expect(stats.triangles).toBeLessThan(9500);
+    // 11 mesh statiche fuse per materiale + 4 ruote × 4 parti.
+    expect(stats.meshes).toBe(27);
+    expect(stats.triangles).toBeGreaterThan(8500);
+    expect(stats.triangles).toBeLessThan(12500);
     expect(stats.casters).toBeGreaterThan(18);
+
+    // Palette bicolore del camper: nessun residuo giallo/antracite del tentativo precedente.
+    const staticGroup = car.body.getObjectByName('car-static');
+    expect(staticGroup?.children.map((mesh) => mesh.name)).toEqual([
+      'car-cream',
+      'car-forest',
+      'car-forestDark',
+      'car-terracotta',
+      'car-tire',
+      'car-glass',
+      'car-trim',
+      'car-stone',
+      'car-rim',
+      'car-headlight',
+      'car-taillight',
+    ]);
+    expect(CAR_COLORS.cream).toBe(0xf3ead7);
+    expect(CAR_COLORS.forest).toBe(0x355645);
+    expect(CAR_COLORS.forestDark).toBe(0x274437);
+    expect(CAR_COLORS.terracotta).toBe(0xc65f3d);
+    expect(CAR_COLORS.glass).toBe(0x3a5d5c);
+    const palette: number[] = Object.values(CAR_COLORS);
+    expect(palette).not.toContain(0xf0b429);
+    expect(palette).not.toContain(0x23272e);
+    const cream = staticMaterial(staticGroup, 'car-cream');
+    const forest = staticMaterial(staticGroup, 'car-forest');
+    const terracotta = staticMaterial(staticGroup, 'car-terracotta');
+    expect(cream.color.getHex()).toBe(CAR_COLORS.cream);
+    expect(forest.color.getHex()).toBe(CAR_COLORS.forest);
+    expect(terracotta.color.getHex()).toBe(CAR_COLORS.terracotta);
+    expect(new Set([cream, forest, terracotta]).size).toBe(3);
+    expect(staticMaterial(staticGroup, 'car-taillight')).toBe(car.tailMaterial);
 
     car.root.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) {
@@ -142,24 +208,31 @@ describe('createCar', () => {
     expect(scope.isDisposed).toBe(true);
   });
 
-  it('rispetta gli ingombri dichiarati (senza specchietti e scarico)', () => {
+  it('rispetta gli ingombri dichiarati e lascia il pop-top come punto più alto', () => {
     const scope = new ResourceScope();
     const car = createCar(scope);
-    const bodyShell = new THREE.Box3();
     const staticGroup = car.body.getObjectByName('car-static');
-    expect(staticGroup).toBeDefined();
+    const bodyShell = new THREE.Box3();
     if (staticGroup) {
       bodyShell.setFromObject(staticGroup);
     }
     const size = bodyShell.getSize(new THREE.Vector3());
-    // Larghezza carrozzeria + specchietti; lunghezza paraurti + terminale di scarico.
+    // Larghezza massima fra specchietti e tendalino; lunghezza paraurti + ruota di scorta.
     expect(size.x).toBeGreaterThan(CAR_SPEC.width);
-    expect(size.x).toBeLessThan(CAR_SPEC.width + 0.18);
-    expect(size.z).toBeGreaterThan(CAR_SPEC.length - 0.05);
-    expect(size.z).toBeLessThan(CAR_SPEC.length + 0.12);
-    // Il bounding box statico include il bordo inferiore dei passaruota sotto il piano stradale.
-    expect(size.y).toBeGreaterThan(CAR_SPEC.height - 0.15);
-    expect(size.y).toBeLessThan(CAR_SPEC.height + 0.12);
+    expect(size.x).toBeLessThan(CAR_SPEC.width + 0.12);
+    expect(size.z).toBeGreaterThan(CAR_SPEC.length);
+    expect(size.z).toBeLessThan(CAR_SPEC.length + 0.2);
+    // Il bounding box statico include il bordo inferiore dei passaruota sotto il piano stradale
+    // e la calotta del pop-top (16 mm di corona sopra l'altezza nominale).
+    expect(size.y).toBeGreaterThan(CAR_SPEC.height);
+    expect(size.y).toBeLessThan(CAR_SPEC.height + 0.15);
+
+    // La calotta terracotta del pop-top supera il tetto crema e tocca l'altezza dichiarata.
+    const creamBox = new THREE.Box3().setFromObject(staticMesh(staticGroup, 'car-cream'));
+    const terracottaBox = new THREE.Box3().setFromObject(staticMesh(staticGroup, 'car-terracotta'));
+    expect(terracottaBox.max.y).toBeGreaterThanOrEqual(CAR_SPEC.height);
+    expect(terracottaBox.max.y).toBeGreaterThan(creamBox.max.y + 0.1);
+    expect(creamBox.max.y).toBeGreaterThan(CAR_SPEC.height - 0.35);
     scope.dispose();
   });
 });
@@ -311,7 +384,7 @@ describe('createCarAnimator', () => {
 
     // In frenata il beccheggio cambia segno e resta limitato.
     frame.acceleration = -40;
-    advance(animator, frame, 0.8);
+    advance(animator, frame, 1);
     expect(animator.pitch).toBeCloseTo(-CAR_DYNAMICS.maxPitch, 4);
     expect(Math.abs(car.body.rotation.x)).toBeLessThanOrEqual(CAR_DYNAMICS.maxPitch + 1e-9);
 

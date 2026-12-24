@@ -1,8 +1,8 @@
 # Portfolio — Atlante di fine estate
 
-Portfolio personale con un diorama 3D low-poly guidato dallo scroll: una piccola auto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti). I testi restano HTML accessibile e leggibile anche senza WebGL.
+Portfolio personale con un diorama 3D low-poly guidato dallo scroll: un camper compatto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti). I testi restano HTML accessibile e leggibile anche senza WebGL.
 
-**Stato:** #6 completato — scroll engine, camera follow provvisoria e macchinina procedurale guidata dal DriveFrame (ruote, sterzo, rollio, beccheggio, stop e polvere pooled); landmark, scatter e camera cinematografica arrivano dal #7.
+**Stato:** #6 completato — scroll engine, camera follow provvisoria e camper compatto procedurale guidato dal DriveFrame (ruote, sterzo, rollio, beccheggio, stop e polvere pooled); landmark, scatter e camera cinematografica arrivano dal #7.
 
 ## Requisiti
 
@@ -44,11 +44,11 @@ src/ui/                renderStatic, asset SVG, navigazione, barra avanzamento
 src/scroll/            ancore pure, ScrollJourney (Lenis + loop RAF unico)
 src/drive/             DriveSource e ScrollDriveSource
 src/styles/            token, base, layout responsive, componenti
-src/scene/             route, renderer, camera follow, auto procedurale, strada, terreno, polvere
+src/scene/             route, renderer, camera follow, camper procedurale, strada, terreno, polvere
 src/config.ts          base URL, assetUrl, costanti sito
 index.html             template con segnaposto per il prerender
 vite.config.ts         alias "@", plugin prerender, config Vitest
-tests/                 unit contenuti, prerender, route, ancore, drive, camera, auto, polvere
+tests/                 unit contenuti, prerender, route, ancore, drive, camera, camper, polvere
 ```
 
 La struttura completa prevista (landmark, camera cinematografica, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

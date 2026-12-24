@@ -2,33 +2,33 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ResourceScope } from '../resources.ts';
 
-/** Palette della macchinina, allineata ai token caldi di `src/styles/tokens.css`. */
+/** Palette del camper: bicolore verde bosco + crema calda, accenti terracotta. */
 export const CAR_COLORS = {
-  body: 0xb65335,
-  bodyDark: 0x8e3c29,
-  paper: 0xf1e6d2,
-  glass: 0x2f4b4b,
+  cream: 0xf3ead7,
+  forest: 0x355645,
+  forestDark: 0x274437,
+  terracotta: 0xc65f3d,
+  tire: 0x252b27,
+  glass: 0x3a5d5c,
   trim: 0x2b3430,
   stone: 0xcbb79b,
-  cream: 0xeadfc8,
+  rim: 0xeadfc8,
   rimShadow: 0x3a3832,
-  ochre: 0xd9a441,
-  tire: 0x252b27,
   headlight: 0xfff1d2,
   headlightEmissive: 0xffb457,
   taillight: 0x872017,
   taillightEmissive: 0xff3d1e,
 } as const;
 
-/** Ingombri reali della coupé in unità mondo (muso verso −Z, altezza da terra). */
+/** Ingombri del camper compatto in unità mondo (muso verso −Z, altezza da terra). */
 export const CAR_SPEC = {
-  length: 4.13,
-  bodyWidth: 1.8,
-  width: 1.91,
-  height: 1.44,
-  wheelbase: 2.48,
-  frontAxleZ: -1.25,
-  rearAxleZ: 1.23,
+  length: 4.48,
+  bodyWidth: 1.86,
+  width: 1.94,
+  height: 2.3,
+  wheelbase: 2.78,
+  frontAxleZ: -1.4,
+  rearAxleZ: 1.38,
   trackHalf: 0.8,
   wheelRadius: 0.35,
   tireWidth: 0.276,
@@ -62,19 +62,19 @@ export interface CarRig {
 }
 
 type BucketKey =
-  | 'body'
-  | 'bodyDark'
-  | 'paper'
+  | 'cream'
+  | 'forest'
+  | 'forestDark'
+  | 'terracotta'
+  | 'tire'
   | 'glass'
   | 'trim'
   | 'stone'
-  | 'cream'
-  | 'ochre'
+  | 'rim'
   | 'headlight'
   | 'taillight';
 
 type Vec2 = readonly [number, number];
-type Vec3 = readonly [number, number, number];
 
 interface BodyStation {
   readonly z: number;
@@ -83,127 +83,212 @@ interface BodyStation {
   readonly top: number;
 }
 
-interface CabinStation {
+interface UpperStation {
   readonly z: number;
-  readonly baseHalfWidth: number;
   readonly baseY: number;
-  readonly topHalfWidth: number;
   readonly topY: number;
-}
-
-interface RoofStation {
-  readonly z: number;
   readonly halfWidth: number;
-  readonly bottom: number;
-  readonly top: number;
 }
 
 const BUCKET_KEYS: readonly BucketKey[] = [
-  'body',
-  'bodyDark',
-  'paper',
+  'cream',
+  'forest',
+  'forestDark',
+  'terracotta',
+  'tire',
   'glass',
   'trim',
   'stone',
-  'cream',
-  'ochre',
+  'rim',
   'headlight',
   'taillight',
 ];
 
-/** Sezioni longitudinali della carrozzeria inferiore (muso → coda). */
-const BODY_STATIONS: readonly BodyStation[] = [
-  { z: -1.99, halfWidth: 0.68, bottom: 0.47, top: 0.715 },
-  { z: -1.91, halfWidth: 0.82, bottom: 0.37, top: 0.765 },
-  { z: -1.72, halfWidth: 0.885, bottom: 0.3, top: 0.8 },
-  { z: -1.42, halfWidth: 0.9, bottom: 0.27, top: 0.815 },
-  { z: -1.08, halfWidth: 0.895, bottom: 0.255, top: 0.84 },
-  { z: -0.68, halfWidth: 0.88, bottom: 0.245, top: 0.862 },
-  { z: -0.25, halfWidth: 0.872, bottom: 0.24, top: 0.868 },
-  { z: 0.22, halfWidth: 0.87, bottom: 0.24, top: 0.868 },
-  { z: 0.68, halfWidth: 0.875, bottom: 0.242, top: 0.868 },
-  { z: 1.08, halfWidth: 0.892, bottom: 0.25, top: 0.872 },
-  { z: 1.45, halfWidth: 0.895, bottom: 0.275, top: 0.862 },
-  { z: 1.76, halfWidth: 0.87, bottom: 0.315, top: 0.838 },
-  { z: 1.92, halfWidth: 0.8, bottom: 0.385, top: 0.79 },
-  { z: 1.99, halfWidth: 0.68, bottom: 0.47, top: 0.71 },
+/** Sezioni longitudinali della fascia inferiore (verde bosco), muso → coda. */
+const LOWER_STATIONS: readonly BodyStation[] = [
+  { z: -2.15, halfWidth: 0.8, bottom: 0.52, top: 0.975 },
+  { z: -2.07, halfWidth: 0.88, bottom: 0.44, top: 1.005 },
+  { z: -1.88, halfWidth: 0.92, bottom: 0.37, top: 1.015 },
+  { z: -1.4, halfWidth: 0.93, bottom: 0.34, top: 1.018 },
+  { z: -0.4, halfWidth: 0.93, bottom: 0.33, top: 1.02 },
+  { z: 0.6, halfWidth: 0.93, bottom: 0.33, top: 1.02 },
+  { z: 1.4, halfWidth: 0.93, bottom: 0.34, top: 1.02 },
+  { z: 1.88, halfWidth: 0.92, bottom: 0.385, top: 1.012 },
+  { z: 2.08, halfWidth: 0.875, bottom: 0.45, top: 0.995 },
+  { z: 2.14, halfWidth: 0.8, bottom: 0.525, top: 0.97 },
 ];
 
-/** Volume vetrato della cabina: parabrezza, padiglione e lunotto inclinato. */
-const CABIN_STATIONS: readonly CabinStation[] = [
-  { z: -0.66, baseHalfWidth: 0.742, baseY: 0.845, topHalfWidth: 0.7, topY: 0.872 },
-  { z: -0.46, baseHalfWidth: 0.76, baseY: 0.845, topHalfWidth: 0.69, topY: 1.03 },
-  { z: -0.22, baseHalfWidth: 0.765, baseY: 0.845, topHalfWidth: 0.65, topY: 1.27 },
-  { z: 0.0, baseHalfWidth: 0.765, baseY: 0.845, topHalfWidth: 0.622, topY: 1.35 },
-  { z: 0.3, baseHalfWidth: 0.765, baseY: 0.845, topHalfWidth: 0.622, topY: 1.375 },
-  { z: 0.58, baseHalfWidth: 0.762, baseY: 0.845, topHalfWidth: 0.615, topY: 1.365 },
-  { z: 0.82, baseHalfWidth: 0.758, baseY: 0.845, topHalfWidth: 0.63, topY: 1.285 },
-  { z: 1.04, baseHalfWidth: 0.752, baseY: 0.845, topHalfWidth: 0.66, topY: 1.09 },
-  { z: 1.28, baseHalfWidth: 0.738, baseY: 0.845, topHalfWidth: 0.7, topY: 0.872 },
+/**
+ * Sezioni della fascia superiore (crema): il tratto fra cowl e header del
+ * parabrezza è rettilineo, così il vetro piatto combacia con il guscio.
+ */
+const UPPER_STATIONS: readonly UpperStation[] = [
+  { z: -2.0, baseY: 1.0, topY: 1.1, halfWidth: 0.82 },
+  { z: -1.6, baseY: 1.0, topY: 1.925, halfWidth: 0.905 },
+  { z: -1.1, baseY: 1.0, topY: 1.975, halfWidth: 0.908 },
+  { z: 0.0, baseY: 1.0, topY: 1.985, halfWidth: 0.908 },
+  { z: 1.2, baseY: 1.0, topY: 1.985, halfWidth: 0.908 },
+  { z: 1.86, baseY: 1.0, topY: 1.965, halfWidth: 0.9 },
+  { z: 2.06, baseY: 1.0, topY: 1.89, halfWidth: 0.875 },
+  { z: 2.14, baseY: 1.0, topY: 1.72, halfWidth: 0.84 },
 ];
 
-/** Calotta del tetto in carta: guscio sottile che avvolge la sommità del padiglione. */
-const ROOF_STATIONS: readonly RoofStation[] = [
-  { z: -0.27, halfWidth: 0.7, bottom: 1.19, top: 1.273 },
-  { z: -0.13, halfWidth: 0.695, bottom: 1.265, top: 1.348 },
-  { z: 0.02, halfWidth: 0.658, bottom: 1.33, top: 1.403 },
-  { z: 0.3, halfWidth: 0.658, bottom: 1.345, top: 1.42 },
-  { z: 0.58, halfWidth: 0.65, bottom: 1.335, top: 1.41 },
-  { z: 0.82, halfWidth: 0.665, bottom: 1.255, top: 1.33 },
-  { z: 0.93, halfWidth: 0.7, bottom: 1.14, top: 1.243 },
+/** Bordo rialzato crema del pop-top, appoggiato sul tetto. */
+const POPTOP_CURB_STATIONS: readonly BodyStation[] = [
+  { z: -1.12, halfWidth: 0.52, bottom: 1.93, top: 2.03 },
+  { z: -0.98, halfWidth: 0.67, bottom: 1.93, top: 2.06 },
+  { z: -0.8, halfWidth: 0.72, bottom: 1.93, top: 2.07 },
+  { z: 0.9, halfWidth: 0.72, bottom: 1.93, top: 2.07 },
+  { z: 1.08, halfWidth: 0.68, bottom: 1.93, top: 2.06 },
+  { z: 1.22, halfWidth: 0.53, bottom: 1.93, top: 2.03 },
 ];
 
-/** Sezione trasversale smussata della carrozzeria: fondo → fianco destro → tetto → sinistro. */
-function buildBodyRing(station: BodyStation): Vec2[] {
+/** Calotta del pop-top in terracotta, appoggiata sul bordo crema. */
+const POPTOP_LID_STATIONS: readonly BodyStation[] = [
+  { z: -1.06, halfWidth: 0.5, bottom: 2.04, top: 2.16 },
+  { z: -0.9, halfWidth: 0.64, bottom: 2.04, top: 2.24 },
+  { z: -0.7, halfWidth: 0.69, bottom: 2.04, top: 2.29 },
+  { z: 0.1, halfWidth: 0.7, bottom: 2.04, top: 2.3 },
+  { z: 0.8, halfWidth: 0.7, bottom: 2.04, top: 2.3 },
+  { z: 1.0, halfWidth: 0.66, bottom: 2.04, top: 2.26 },
+  { z: 1.16, halfWidth: 0.51, bottom: 2.04, top: 2.15 },
+];
+
+/** Piano del parabrezza: cerniera tra cowl (z −2,00, y 1,10) e header (z −1,60, y 1,925). */
+const WINDSHIELD = {
+  angle: Math.atan2(0.4, 0.825),
+  normalY: 0.4 / Math.hypot(0.4, 0.825),
+  normalZ: -0.825 / Math.hypot(0.4, 0.825),
+  midY: 1.5305,
+  midZ: -1.7913,
+} as const;
+
+/** Fascia terracotta di cintura: profilo (z, y) con estremità smussate. */
+const BELTLINE_OUTLINE: readonly Vec2[] = [
+  [-1.94, 0.99],
+  [-1.88, 0.972],
+  [1.88, 0.972],
+  [1.94, 0.99],
+  [1.94, 1.048],
+  [1.88, 1.066],
+  [-1.88, 1.066],
+  [-1.94, 1.048],
+];
+
+/**
+ * Finestrino della cabina (profilo inclinato lungo il montante A): `outer` è il
+ * bordo esterno della cornice, `hole` l'apertura e `glass` il vetro che scorre
+ * dietro la cornice, così il bordo resta incassato di 13 mm.
+ */
+const CAB_WINDOW: { outer: readonly Vec2[]; hole: readonly Vec2[]; glass: readonly Vec2[] } = {
+  outer: [
+    [-1.85, 1.18],
+    [-0.79, 1.18],
+    [-0.875, 1.555],
+    [-1.615, 1.555],
+  ],
+  hole: [
+    [-1.828, 1.2],
+    [-0.812, 1.2],
+    [-0.892, 1.535],
+    [-1.598, 1.535],
+  ],
+  glass: [
+    [-1.844, 1.186],
+    [-0.796, 1.186],
+    [-0.879, 1.549],
+    [-1.609, 1.549],
+  ],
+};
+
+/** Finestra abitativa [z0, z1, y0, y1, raggio]: più lunga a sinistra, corta a destra sotto il tendalino. */
+const LIVING_WINDOWS = {
+  '-1': [-0.325, 1.045, 1.195, 1.585, 0.085],
+  '1': [-0.005, 0.985, 1.195, 1.585, 0.085],
+} as const;
+
+/** Lunotto posteriore [x0, x1, y0, y1, raggio]. */
+const REAR_WINDOW = [-0.545, 0.545, 1.185, 1.625, 0.095] as const;
+
+/** Dimensioni del parabrezza: cornice esterna, apertura e vetro dietro la cornice. */
+const WINDSHIELD_GLASS = {
+  width: 1.38,
+  height: 0.8,
+  radius: 0.085,
+  border: 0.028,
+  tuck: 0.006,
+  depth: 0.07,
+  bevel: 0.014,
+} as const;
+
+/** Bordo visibile della cornice e sormonto del vetro dietro la cornice (unità mondo). */
+const FRAME_BORDER = 0.028;
+const GLASS_TUCK = 0.006;
+
+/** Pannelli laterali: cornice con foro passante e vetro arretrato di 13 mm. */
+const SIDE_PANEL = {
+  /** Retro delle cornici, dentro il guscio (il muro crema è a x ≈ 0,908). */
+  backOffset: 0.875,
+  frameThickness: 0.06,
+  glassThickness: 0.047,
+} as const;
+
+/** Lunotto: cornice e vetro partono da dentro il guscio (coda a z = 2,14). */
+const REAR_PANEL = {
+  backZ: 2.08,
+  frameThickness: 0.088,
+  glassThickness: 0.075,
+} as const;
+
+/** Sezione trasversale smussata della fascia inferiore (fondo → tetto → lato opposto). */
+function buildLowerRing(station: BodyStation): Vec2[] {
+  const { halfWidth: w, bottom, top } = station;
+  const height = top - bottom;
+  const right: Vec2[] = [
+    [w * 0.6, bottom],
+    [w * 0.9, bottom + height * 0.1],
+    [w * 0.985, bottom + height * 0.28],
+    [w, bottom + height * 0.5],
+    [w, top - height * 0.18],
+    [w * 0.97, top - height * 0.045],
+    [w * 0.74, top],
+  ];
+  const left = right.map(([x, y]): Vec2 => [-x, y]).reverse();
+  return [[0, bottom], ...right, [0, top + 0.01], ...left];
+}
+
+/** Sezione della fascia superiore: fianchi verticali fino alla spalla, tetto arrotondato. */
+function buildUpperRing(station: UpperStation): Vec2[] {
+  const { halfWidth: w, baseY, topY } = station;
+  const height = Math.max(0.02, topY - baseY);
+  const right: Vec2[] = [
+    [w * 0.55, baseY],
+    [w * 0.96, baseY + height * 0.02],
+    [w, baseY + height * 0.09],
+    [w, baseY + height * 0.63],
+    [w * 0.985, baseY + height * 0.8],
+    [w * 0.935, baseY + height * 0.915],
+    [w * 0.78, baseY + height * 0.972],
+    [w * 0.45, topY],
+  ];
+  const left = right.map(([x, y]): Vec2 => [-x, y]).reverse();
+  return [[0, baseY], ...right, [0, topY + 0.012], ...left];
+}
+
+/** Sezione arrotondata di un elemento del pop-top (bordo o calotta). */
+function buildCapRing(station: BodyStation): Vec2[] {
   const { halfWidth: w, bottom, top } = station;
   const height = top - bottom;
   const right: Vec2[] = [
     [w * 0.62, bottom],
-    [w * 0.9, bottom + height * 0.16],
-    [w, bottom + height * 0.3],
-    [w, top - height * 0.3],
-    [w * 0.955, top - height * 0.11],
-    [w * 0.78, top - height * 0.02],
+    [w * 0.92, bottom + height * 0.16],
+    [w, bottom + height * 0.42],
+    [w * 0.965, top - height * 0.14],
+    [w * 0.82, top - height * 0.03],
+    [w * 0.52, top],
   ];
   const left = right.map(([x, y]): Vec2 => [-x, y]).reverse();
-  return [[0, bottom], ...right, [0, top + 0.022], ...left];
-}
-
-function buildCabinRing(station: CabinStation): Vec2[] {
-  const height = Math.max(0.01, station.topY - station.baseY);
-  const midHalfWidth =
-    station.baseHalfWidth + (station.topHalfWidth - station.baseHalfWidth) * 0.56 + 0.016;
-  const midY = station.baseY + height * 0.55;
-  const shoulderY = station.topY - Math.min(0.065, height * 0.3);
-  return [
-    [0, station.baseY],
-    [station.baseHalfWidth, station.baseY],
-    [midHalfWidth, midY],
-    [station.topHalfWidth, shoulderY],
-    [station.topHalfWidth * 0.78, station.topY],
-    [0, station.topY + 0.016],
-    [-station.topHalfWidth * 0.78, station.topY],
-    [-station.topHalfWidth, shoulderY],
-    [-midHalfWidth, midY],
-    [-station.baseHalfWidth, station.baseY],
-  ];
-}
-
-function buildRoofRing(station: RoofStation): Vec2[] {
-  const height = station.top - station.bottom;
-  const w = station.halfWidth;
-  return [
-    [0, station.bottom],
-    [w * 0.8, station.bottom],
-    [w, station.bottom + height * 0.42],
-    [w * 0.97, station.top - 0.028],
-    [w * 0.8, station.top],
-    [0, station.top + 0.018],
-    [-w * 0.8, station.top],
-    [-w * 0.97, station.top - 0.028],
-    [-w, station.bottom + height * 0.42],
-    [-w * 0.8, station.bottom],
-  ];
+  return [[0, bottom], ...right, [0, top + 0.016], ...left];
 }
 
 /** Loft chiuso lungo Z: anelli con lo stesso numero di punti, ordinati dal basso a destra verso l'alto. */
@@ -288,7 +373,7 @@ function createLoftGeometry(
   return geometry;
 }
 
-/** Barra smussata (paraurti, cornici, maniglie) con spigoli arrotondati. */
+/** Barra smussata (paraurti, cornici, maniglie, tendalino) con spigoli arrotondati. */
 function createRoundedBarGeometry(
   width: number,
   height: number,
@@ -334,6 +419,212 @@ function createRoundedBarGeometry(
   return geometry;
 }
 
+/** Contorno rettangolare arrotondato in senso antiorario nel piano (u, v). */
+function roundedRectOutline(
+  u0: number,
+  u1: number,
+  v0: number,
+  v1: number,
+  radius: number,
+  segments = 3,
+): Vec2[] {
+  const r = Math.max(0.001, Math.min(radius, (u1 - u0) / 2 - 0.001, (v1 - v0) / 2 - 0.001));
+  const corners: readonly [number, number, number][] = [
+    [u1 - r, v0 + r, -Math.PI / 2],
+    [u1 - r, v1 - r, 0],
+    [u0 + r, v1 - r, Math.PI / 2],
+    [u0 + r, v0 + r, Math.PI],
+  ];
+  const points: Vec2[] = [];
+  for (const [cu, cv, start] of corners) {
+    for (let step = 0; step <= segments; step += 1) {
+      const angle = start + (step / segments) * (Math.PI / 2);
+      points.push([cu + Math.cos(angle) * r, cv + Math.sin(angle) * r]);
+    }
+  }
+  return points;
+}
+
+/** Traccia un contorno (z, y) in un Shape/Path; sul lato destro x = −z. */
+function traceSideOutline(
+  target: THREE.Shape | THREE.Path,
+  outline: readonly Vec2[],
+  side: -1 | 1,
+): void {
+  const points = side > 0 ? [...outline].reverse() : outline;
+  for (let index = 0; index < points.length; index += 1) {
+    const point = points[index];
+    if (!point) {
+      continue;
+    }
+    const x = side > 0 ? -point[0] : point[0];
+    if (index === 0) {
+      target.moveTo(x, point[1]);
+    } else {
+      target.lineTo(x, point[1]);
+    }
+  }
+  target.closePath();
+}
+
+function traceXYOutline(target: THREE.Shape | THREE.Path, outline: readonly Vec2[]): void {
+  for (let index = 0; index < outline.length; index += 1) {
+    const point = outline[index];
+    if (!point) {
+      continue;
+    }
+    if (index === 0) {
+      target.moveTo(point[0], point[1]);
+    } else {
+      target.lineTo(point[0], point[1]);
+    }
+  }
+  target.closePath();
+}
+
+/**
+ * Pannello estruso lungo X (vetri, fascia di cintura): il contorno è in (z, y),
+ * l'estrusione esce verso l'esterno del lato indicato.
+ */
+function createSidePanelGeometry(
+  outline: readonly Vec2[],
+  thickness: number,
+  side: -1 | 1,
+  backOffset: number,
+): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  traceSideOutline(shape, outline, side);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1,
+    steps: 1,
+  });
+  geometry.rotateY((Math.PI / 2) * side);
+  geometry.translate(side * backOffset, 0, 0);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/** Cornice laterale con foro passante: il vetro resta dietro il bordo della cornice. */
+function createSideFrameGeometry(
+  outer: readonly Vec2[],
+  hole: readonly Vec2[],
+  thickness: number,
+  side: -1 | 1,
+  backOffset: number,
+): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  traceSideOutline(shape, outer, side);
+  const opening = new THREE.Path();
+  traceSideOutline(opening, hole, side);
+  shape.holes.push(opening);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1,
+    steps: 1,
+  });
+  geometry.rotateY((Math.PI / 2) * side);
+  geometry.translate(side * backOffset, 0, 0);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/** Pannello estruso lungo +Z (lunotto posteriore, contorno in (x, y)). */
+function createRearPanelGeometry(
+  outline: readonly Vec2[],
+  thickness: number,
+  backZ: number,
+): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  traceXYOutline(shape, outline);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1,
+    steps: 1,
+  });
+  geometry.translate(0, 0, backZ);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/** Cornice del lunotto con foro passante. */
+function createRearFrameGeometry(
+  outer: readonly Vec2[],
+  hole: readonly Vec2[],
+  thickness: number,
+  backZ: number,
+): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  traceXYOutline(shape, outer);
+  const opening = new THREE.Path();
+  traceXYOutline(opening, hole);
+  shape.holes.push(opening);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1,
+    steps: 1,
+  });
+  geometry.translate(0, 0, backZ);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/** Traccia un rettangolo arrotondato centrato in (0, 0) in uno Shape o Path. */
+function traceRoundedRect(
+  target: THREE.Shape | THREE.Path,
+  width: number,
+  height: number,
+  radius: number,
+): void {
+  const x = width / 2;
+  const y = height / 2;
+  const r = Math.max(0.001, Math.min(radius, x - 0.001, y - 0.001));
+  target.moveTo(-x + r, -y);
+  target.lineTo(x - r, -y);
+  target.absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
+  target.lineTo(x, y - r);
+  target.absarc(x - r, y - r, r, 0, Math.PI / 2, false);
+  target.lineTo(-x + r, y);
+  target.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
+  target.lineTo(-x, -y + r);
+  target.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  target.closePath();
+}
+
+/** Cornice arrotondata smussata (parabrezza) con apertura passante. */
+function createRoundedFrameGeometry(
+  width: number,
+  height: number,
+  radius: number,
+  border: number,
+  depth: number,
+  bevel: number,
+): THREE.BufferGeometry {
+  const safeBevel = Math.max(0, Math.min(bevel, border * 0.6, depth * 0.24));
+  const innerDepth = Math.max(0.005, depth - safeBevel * 2);
+  const shape = new THREE.Shape();
+  traceRoundedRect(shape, width, height, radius);
+  const opening = new THREE.Path();
+  traceRoundedRect(opening, width - border * 2, height - border * 2, radius - border);
+  shape.holes.push(opening);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: innerDepth,
+    bevelEnabled: safeBevel > 0.0005,
+    bevelThickness: safeBevel,
+    bevelSize: safeBevel,
+    bevelSegments: 2,
+    curveSegments: 4,
+    steps: 1,
+  });
+  geometry.translate(0, 0, -innerDepth / 2);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 /** Converte in non indicizzato e applica la matrice: tutte le parti statiche sono fondibili. */
 function bake(geometry: THREE.BufferGeometry, matrix?: THREE.Matrix4): THREE.BufferGeometry {
   const result = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -344,32 +635,15 @@ function bake(geometry: THREE.BufferGeometry, matrix?: THREE.Matrix4): THREE.Buf
   return result;
 }
 
-/** Matrice di una trave (montante): Y lungo la trave, X verso l'esterno, Z ortogonale. */
-function createBeamMatrix(from: THREE.Vector3, to: THREE.Vector3, side: -1 | 1): THREE.Matrix4 {
-  const yAxis = to.clone().sub(from);
-  yAxis.normalize();
-  const outward = new THREE.Vector3(side, 0, 0);
-  const xAxis = outward.addScaledVector(yAxis, -outward.dot(yAxis)).normalize();
-  const zAxis = new THREE.Vector3().crossVectors(xAxis, yAxis).normalize();
-  const quaternion = new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis),
+/** Matrice sul piano del parabrezza: trasla lungo la normale inclinata del vetro. */
+function windshieldMatrix(offset: number): THREE.Matrix4 {
+  const matrix = new THREE.Matrix4().makeRotationX(WINDSHIELD.angle);
+  matrix.setPosition(
+    0,
+    WINDSHIELD.midY + WINDSHIELD.normalY * offset,
+    WINDSHIELD.midZ + WINDSHIELD.normalZ * offset,
   );
-  const middle = from.clone().add(to).multiplyScalar(0.5);
-  return new THREE.Matrix4().compose(middle, quaternion, new THREE.Vector3(1, 1, 1));
-}
-
-function bakeBeam(
-  thickness: number,
-  width: number,
-  from: Vec3,
-  to: Vec3,
-  side: -1 | 1,
-): THREE.BufferGeometry {
-  const start = new THREE.Vector3(from[0] * side, from[1], from[2]);
-  const end = new THREE.Vector3(to[0] * side, to[1], to[2]);
-  const length = start.distanceTo(end);
-  const geometry = new THREE.BoxGeometry(thickness, length, width);
-  return bake(geometry, createBeamMatrix(start, end, side));
+  return matrix;
 }
 
 function createTireGeometry(): THREE.BufferGeometry {
@@ -385,6 +659,8 @@ function createTireGeometry(): THREE.BufferGeometry {
   ].map(([radius, axial]) => new THREE.Vector2(radius, axial));
   const geometry = new THREE.LatheGeometry(profile, 18);
   geometry.rotateZ(Math.PI / 2);
+  // Un vertice del battistrada cade esattamente a terra (270°): a riposo la gomma tocca la strada.
+  geometry.rotateX(Math.PI / 18);
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -412,7 +688,7 @@ function createRimGeometry(side: -1 | 1): THREE.BufferGeometry {
 
   const merged = mergeGeometries(parts, false);
   if (!merged) {
-    throw new Error('Impossibile comporre il cerchio della macchinina.');
+    throw new Error('Impossibile comporre il cerchio del camper.');
   }
   merged.computeBoundingSphere();
   return merged;
@@ -441,15 +717,17 @@ function createCarMaterials(scope: ResourceScope): {
       }),
     );
 
+  const tire = standard('tire', CAR_COLORS.tire, 0.96, 0, { flatShading: true });
   const buckets: Record<BucketKey, THREE.Material> = {
-    body: standard('body', CAR_COLORS.body, 0.58, 0.04),
-    bodyDark: standard('body-dark', CAR_COLORS.bodyDark, 0.7, 0.02),
-    paper: standard('paper', CAR_COLORS.paper, 0.84),
-    glass: standard('glass', CAR_COLORS.glass, 0.24, 0.1),
+    cream: standard('cream', CAR_COLORS.cream, 0.56, 0.03),
+    forest: standard('forest', CAR_COLORS.forest, 0.54, 0.05),
+    forestDark: standard('forest-dark', CAR_COLORS.forestDark, 0.72, 0.02),
+    terracotta: standard('terracotta', CAR_COLORS.terracotta, 0.6, 0.03),
+    tire,
+    glass: standard('glass', CAR_COLORS.glass, 0.22, 0.06),
     trim: standard('trim', CAR_COLORS.trim, 0.82),
     stone: standard('stone', CAR_COLORS.stone, 0.78),
-    cream: standard('cream', CAR_COLORS.cream, 0.5, 0.16),
-    ochre: standard('ochre', CAR_COLORS.ochre, 0.56, 0.08),
+    rim: standard('rim', CAR_COLORS.rim, 0.5, 0.16),
     headlight: standard('headlight', CAR_COLORS.headlight, 0.3, 0, {
       emissive: CAR_COLORS.headlightEmissive,
       emissiveIntensity: CAR_LIGHTING.headlight,
@@ -462,29 +740,32 @@ function createCarMaterials(scope: ResourceScope): {
 
   return {
     buckets,
-    tire: standard('tire', CAR_COLORS.tire, 0.96, 0, { flatShading: true }),
+    tire,
     rimShadow: standard('rim-shadow', CAR_COLORS.rimShadow, 0.86),
     taillight: buckets.taillight as THREE.MeshStandardMaterial,
   };
 }
 
 /**
- * Coupé low-poly procedurale senza marchio: carrozzeria in terracotta con loft
- * smussato, tetto in carta, vetri blu-verde, cerchi chiari a 5 razze, paraurti
- * in pietra, fari caldi e luci posteriori emissive. Le parti statiche sono
- * fuse per materiale (10 draw call); le 4 ruote restano gruppi separati.
+ * Camper compatto low-poly procedurale senza marchio: van arrotondato bicolore
+ * (fascia inferiore verde bosco, superiore crema calda) con fascia di cintura,
+ * pop-top e tendalino terracotta, parabrezza e finestrini incassati, ruota di
+ * scorta posteriore, paraurti in pietra, cerchi crema a 5 razze, fari tondi
+ * caldi e stop emissivi. Le parti statiche sono fuse per materiale (11 draw
+ * call); le 4 ruote restano gruppi separati.
  */
 export function createCar(scope: ResourceScope): CarRig {
   const materials = createCarMaterials(scope);
   const buckets: Record<BucketKey, THREE.BufferGeometry[]> = {
-    body: [],
-    bodyDark: [],
-    paper: [],
+    cream: [],
+    forest: [],
+    forestDark: [],
+    terracotta: [],
+    tire: [],
     glass: [],
     trim: [],
     stone: [],
-    cream: [],
-    ochre: [],
+    rim: [],
     headlight: [],
     taillight: [],
   };
@@ -492,119 +773,260 @@ export function createCar(scope: ResourceScope): CarRig {
     buckets[key].push(bake(geometry, matrix));
   };
 
-  // Corpo, cabina vetrata e tetto.
+  const tireGeometry = scope.add(createTireGeometry());
+
+  // Guscio: fascia inferiore verde bosco, superiore crema, bordo e calotta del pop-top.
   add(
-    'body',
+    'forest',
     createLoftGeometry(
-      BODY_STATIONS,
-      BODY_STATIONS.map((station) => buildBodyRing(station)),
+      LOWER_STATIONS,
+      LOWER_STATIONS.map((station) => buildLowerRing(station)),
+    ),
+  );
+  add(
+    'cream',
+    createLoftGeometry(
+      UPPER_STATIONS,
+      UPPER_STATIONS.map((station) => buildUpperRing(station)),
+    ),
+  );
+  add(
+    'cream',
+    createLoftGeometry(
+      POPTOP_CURB_STATIONS,
+      POPTOP_CURB_STATIONS.map((station) => buildCapRing(station)),
+    ),
+  );
+  add(
+    'terracotta',
+    createLoftGeometry(
+      POPTOP_LID_STATIONS,
+      POPTOP_LID_STATIONS.map((station) => buildCapRing(station)),
+    ),
+  );
+
+  // Parabrezza: cornice smussata con foro passante e vetro arretrato lungo il piano inclinato.
+  add(
+    'trim',
+    createRoundedFrameGeometry(
+      WINDSHIELD_GLASS.width,
+      WINDSHIELD_GLASS.height,
+      WINDSHIELD_GLASS.radius,
+      WINDSHIELD_GLASS.border,
+      WINDSHIELD_GLASS.depth,
+      WINDSHIELD_GLASS.bevel,
+    ),
+    windshieldMatrix(0.018),
+  );
+  add(
+    'glass',
+    createRoundedBarGeometry(
+      WINDSHIELD_GLASS.width - WINDSHIELD_GLASS.tuck * 2,
+      WINDSHIELD_GLASS.height - WINDSHIELD_GLASS.tuck * 2,
+      0.05,
+      WINDSHIELD_GLASS.radius - WINDSHIELD_GLASS.tuck,
+      0.012,
+    ),
+    windshieldMatrix(0.008),
+  );
+  for (const [x, angle] of [
+    [-0.36, 0.1],
+    [0.26, -0.06],
+  ] as const) {
+    const wiper = new THREE.BoxGeometry(0.024, 0.3, 0.014);
+    const matrix = windshieldMatrix(0.04)
+      .multiply(new THREE.Matrix4().makeRotationZ(angle))
+      .multiply(new THREE.Matrix4().makeTranslation(x, -0.14, 0));
+    add('trim', wiper, matrix);
+  }
+
+  // Telaio scuro sotto la carrozzeria.
+  const chassis = new THREE.BoxGeometry(1.36, 0.22, 3.7);
+  chassis.translate(0, 0.3, 0);
+  add('trim', chassis);
+
+  // Paraurti in pietra.
+  const frontBumper = createRoundedBarGeometry(1.76, 0.17, 0.18, 0.075, 0.02);
+  frontBumper.translate(0, 0.47, -2.16);
+  add('stone', frontBumper);
+  const rearBumper = createRoundedBarGeometry(1.76, 0.17, 0.18, 0.075, 0.02);
+  rearBumper.translate(0, 0.47, 2.14);
+  add('stone', rearBumper);
+
+  // Emblema tondo terracotta con anello e baffi crema fra i fari.
+  const emblem = new THREE.CylinderGeometry(0.088, 0.088, 0.05, 16, 1);
+  emblem.rotateX(Math.PI / 2);
+  emblem.translate(0, 0.8, -2.165);
+  add('terracotta', emblem);
+  const emblemRing = new THREE.TorusGeometry(0.094, 0.016, 6, 16);
+  emblemRing.translate(0, 0.8, -2.186);
+  add('rim', emblemRing);
+  for (const side of [-1, 1] as const) {
+    const slat = createRoundedBarGeometry(0.16, 0.036, 0.04, 0.017, 0.007);
+    slat.translate(side * 0.27, 0.8, -2.16);
+    add('rim', slat);
+  }
+
+  // Lunotto posteriore: cornice con foro passante e vetro arretrato di 13 mm.
+  const [rearZ0, rearZ1, rearY0, rearY1, rearRadius] = REAR_WINDOW;
+  add(
+    'trim',
+    createRearFrameGeometry(
+      roundedRectOutline(rearZ0, rearZ1, rearY0, rearY1, rearRadius),
+      roundedRectOutline(
+        rearZ0 + FRAME_BORDER,
+        rearZ1 - FRAME_BORDER,
+        rearY0 + FRAME_BORDER,
+        rearY1 - FRAME_BORDER,
+        rearRadius - FRAME_BORDER,
+      ),
+      REAR_PANEL.frameThickness,
+      REAR_PANEL.backZ,
     ),
   );
   add(
     'glass',
-    createLoftGeometry(
-      CABIN_STATIONS,
-      CABIN_STATIONS.map((station) => buildCabinRing(station)),
+    createRearPanelGeometry(
+      roundedRectOutline(
+        rearZ0 + GLASS_TUCK,
+        rearZ1 - GLASS_TUCK,
+        rearY0 + GLASS_TUCK,
+        rearY1 - GLASS_TUCK,
+        rearRadius - GLASS_TUCK,
+      ),
+      REAR_PANEL.glassThickness,
+      REAR_PANEL.backZ,
     ),
   );
-  add(
-    'paper',
-    createLoftGeometry(
-      ROOF_STATIONS,
-      ROOF_STATIONS.map((station) => buildRoofRing(station)),
-    ),
+
+  // Ruota di scorta posteriore: gomma, disco crema e mozzo terracotta.
+  const spareMatrix = new THREE.Matrix4().compose(
+    new THREE.Vector3(0, 0.88, 2.235),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)),
+    new THREE.Vector3(0.82, 0.82, 0.82),
   );
+  add('tire', tireGeometry, spareMatrix);
+  const spareRim = new THREE.CylinderGeometry(0.17, 0.17, 0.06, 16, 1);
+  spareRim.rotateX(Math.PI / 2);
+  spareRim.translate(0, 0.88, 2.315);
+  add('rim', spareRim);
+  const spareHub = new THREE.CylinderGeometry(0.05, 0.062, 0.05, 10, 1);
+  spareHub.rotateX(Math.PI / 2);
+  spareHub.translate(0, 0.88, 2.365);
+  add('terracotta', spareHub);
+
+  // Tendalino laterale chiuso sul lato destro, sotto la spalla del tetto.
+  const awning = createRoundedBarGeometry(0.13, 0.105, 2.2, 0.045, 0.022);
+  awning.translate(0.945, 1.72, 0.42);
+  add('terracotta', awning);
 
   for (const side of [-1, 1] as const) {
-    // Montanti: A e C in tinta carrozzeria (sotto il tetto e dentro la spalla), B scuro.
-    add('body', bakeBeam(0.055, 0.075, [0.75, 0.855, -0.61], [0.66, 1.24, -0.23], side));
-    add('body', bakeBeam(0.075, 0.1, [0.628, 1.24, 0.89], [0.748, 0.82, 1.27], side));
-    add('trim', bakeBeam(0.048, 0.065, [0.768, 0.855, 0.35], [0.64, 1.325, 0.34], side));
+    // Fascia di cintura terracotta fra le due tinte.
+    add('terracotta', createSidePanelGeometry(BELTLINE_OUTLINE, 0.054, side, 0.89));
 
-    // Specchietti: testa in tinta, stelo scuro.
-    const mirror = createRoundedBarGeometry(0.13, 0.085, 0.11, 0.03, 0.01);
-    mirror.translate(side * 0.955, 0.945, -0.42);
-    add('body', mirror);
-    const stalk = new THREE.BoxGeometry(0.12, 0.032, 0.05);
-    stalk.translate(side * 0.885, 0.912, -0.44);
+    // Finestrino cabina e finestra abitativa: cornice con foro e vetro incassato di 13 mm.
+    add(
+      'trim',
+      createSideFrameGeometry(
+        CAB_WINDOW.outer,
+        CAB_WINDOW.hole,
+        SIDE_PANEL.frameThickness,
+        side,
+        SIDE_PANEL.backOffset,
+      ),
+    );
+    add(
+      'glass',
+      createSidePanelGeometry(
+        CAB_WINDOW.glass,
+        SIDE_PANEL.glassThickness,
+        side,
+        SIDE_PANEL.backOffset,
+      ),
+    );
+    const [z0, z1, y0, y1, radius] = LIVING_WINDOWS[side < 0 ? '-1' : '1'];
+    add(
+      'trim',
+      createSideFrameGeometry(
+        roundedRectOutline(z0, z1, y0, y1, radius),
+        roundedRectOutline(
+          z0 + FRAME_BORDER,
+          z1 - FRAME_BORDER,
+          y0 + FRAME_BORDER,
+          y1 - FRAME_BORDER,
+          radius - FRAME_BORDER,
+        ),
+        SIDE_PANEL.frameThickness,
+        side,
+        SIDE_PANEL.backOffset,
+      ),
+    );
+    add(
+      'glass',
+      createSidePanelGeometry(
+        roundedRectOutline(
+          z0 + GLASS_TUCK,
+          z1 - GLASS_TUCK,
+          y0 + GLASS_TUCK,
+          y1 - GLASS_TUCK,
+          radius - GLASS_TUCK,
+        ),
+        SIDE_PANEL.glassThickness,
+        side,
+        SIDE_PANEL.backOffset,
+      ),
+    );
+
+    // Specchietti: testa crema e stelo scuro.
+    const mirror = createRoundedBarGeometry(0.07, 0.15, 0.1, 0.033, 0.012);
+    mirror.translate(side * 0.965, 1.31, -1.83);
+    add('cream', mirror);
+    const stalk = new THREE.BoxGeometry(0.16, 0.035, 0.05);
+    stalk.translate(side * 0.87, 1.275, -1.8);
     add('trim', stalk);
 
-    // Maniglie porta in carta.
-    const handle = createRoundedBarGeometry(0.03, 0.036, 0.17, 0.012, 0.008);
-    handle.translate(side * 0.881, 0.77, 0.12);
-    add('paper', handle);
-
-    // Freccette laterali ocra sui parafanghi anteriori.
-    const marker = createRoundedBarGeometry(0.036, 0.05, 0.12, 0.015, 0.008);
-    marker.translate(side * 0.885, 0.62, -1.7);
-    add('ochre', marker);
-
-    // Passaruota: disco scuro e sopralzo terracotta scuro.
-    for (const axleZ of [CAR_SPEC.frontAxleZ, CAR_SPEC.rearAxleZ]) {
-      const disc = new THREE.CylinderGeometry(0.43, 0.43, 0.026, 20, 1);
-      disc.rotateZ(Math.PI / 2);
-      disc.translate(side * 0.899, CAR_SPEC.wheelRadius, axleZ);
-      add('trim', disc);
-
-      const flare = new THREE.TorusGeometry(0.45, 0.04, 6, 16, Math.PI);
-      flare.rotateY(Math.PI / 2);
-      flare.translate(side * 0.895, CAR_SPEC.wheelRadius, axleZ);
-      add('bodyDark', flare);
-    }
+    // Maniglie porta in tinta scura, appena sotto il finestrino.
+    const handle = createRoundedBarGeometry(0.03, 0.036, 0.13, 0.014, 0.008);
+    handle.translate(side * 0.922, 1.125, -0.7);
+    add('trim', handle);
 
     // Fari anteriori tondi con cornice crema.
-    const headX = side * 0.52;
-    const headY = 0.615;
-    const headZ = -1.982;
-    const headLens = new THREE.CylinderGeometry(0.115, 0.115, 0.06, 16, 1);
+    const headX = side * 0.55;
+    const headY = 0.8;
+    const headZ = -2.16;
+    const headLens = new THREE.CylinderGeometry(0.118, 0.118, 0.06, 16, 1);
     headLens.rotateX(Math.PI / 2);
     headLens.translate(headX, headY, headZ);
     add('headlight', headLens);
-    const headBezel = new THREE.TorusGeometry(0.127, 0.021, 6, 16);
-    headBezel.translate(headX, headY, headZ - 0.03);
-    add('cream', headBezel);
+    const headBezel = new THREE.TorusGeometry(0.13, 0.022, 6, 16);
+    headBezel.translate(headX, headY, headZ - 0.026);
+    add('rim', headBezel);
 
     // Luci posteriori tonde con cornice crema.
-    const tailX = side * 0.5;
-    const tailY = 0.595;
-    const tailZ = 1.982;
-    const tailLens = new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16, 1);
+    const tailX = side * 0.62;
+    const tailY = 0.83;
+    const tailZ = 2.15;
+    const tailLens = new THREE.CylinderGeometry(0.098, 0.098, 0.06, 16, 1);
     tailLens.rotateX(Math.PI / 2);
     tailLens.translate(tailX, tailY, tailZ);
     add('taillight', tailLens);
-    const tailBezel = new THREE.TorusGeometry(0.111, 0.019, 6, 16);
-    tailBezel.translate(tailX, tailY, tailZ + 0.03);
-    add('cream', tailBezel);
+    const tailBezel = new THREE.TorusGeometry(0.11, 0.019, 6, 16);
+    tailBezel.translate(tailX, tailY, tailZ + 0.026);
+    add('rim', tailBezel);
+
+    // Passaruota: disco scuro e sopralzo verde bosco scuro.
+    for (const axleZ of [CAR_SPEC.frontAxleZ, CAR_SPEC.rearAxleZ]) {
+      const disc = new THREE.CylinderGeometry(0.43, 0.43, 0.026, 20, 1);
+      disc.rotateZ(Math.PI / 2);
+      disc.translate(side * 0.917, CAR_SPEC.wheelRadius, axleZ);
+      add('trim', disc);
+
+      const flare = new THREE.TorusGeometry(0.455, 0.045, 6, 16, Math.PI);
+      flare.rotateY(Math.PI / 2);
+      flare.translate(side * 0.925, CAR_SPEC.wheelRadius, axleZ);
+      add('forestDark', flare);
+    }
   }
-
-  // Telaio scuro sotto la carrozzeria.
-  const chassis = new THREE.BoxGeometry(1.3, 0.18, 3.42);
-  chassis.translate(0, 0.255, 0);
-  add('trim', chassis);
-
-  // Paraurti in pietra.
-  const frontBumper = createRoundedBarGeometry(1.62, 0.16, 0.17, 0.06, 0.015);
-  frontBumper.translate(0, 0.405, -1.98);
-  add('stone', frontBumper);
-  const rearBumper = createRoundedBarGeometry(1.62, 0.16, 0.17, 0.06, 0.015);
-  rearBumper.translate(0, 0.42, 1.98);
-  add('stone', rearBumper);
-
-  // Calandra scura con due listelli crema.
-  const grille = createRoundedBarGeometry(0.56, 0.13, 0.06, 0.045, 0.012);
-  grille.translate(0, 0.615, -1.998);
-  add('trim', grille);
-  for (const offset of [-0.032, 0.032]) {
-    const slat = createRoundedBarGeometry(0.46, 0.022, 0.028, 0.01, 0.005);
-    slat.translate(0, 0.615 + offset, -2.022);
-    add('cream', slat);
-  }
-
-  // Terminale di scarico.
-  const exhaust = new THREE.CylinderGeometry(0.042, 0.042, 0.26, 8, 1);
-  exhaust.rotateX(Math.PI / 2);
-  exhaust.translate(-0.44, 0.29, 1.98);
-  add('trim', exhaust);
 
   // Fusione per materiale: una mesh statica per bucket.
   const staticGroup = new THREE.Group();
@@ -621,7 +1043,7 @@ export function createCar(scope: ResourceScope): CarRig {
     } else {
       const result = mergeGeometries(parts, false);
       if (!result) {
-        throw new Error(`Impossibile unire le geometrie statiche della macchinina (${key}).`);
+        throw new Error(`Impossibile unire le geometrie statiche del camper (${key}).`);
       }
       merged = result;
     }
@@ -643,8 +1065,7 @@ export function createCar(scope: ResourceScope): CarRig {
   root.name = 'car';
   root.add(body);
 
-  // Ruote condivise: gomme, canali, fondi scuri e mozzi ocra.
-  const tireGeometry = scope.add(createTireGeometry());
+  // Ruote condivise: gomme, canali crema, fondi scuri e mozzi terracotta.
   const rimRightGeometry = scope.add(createRimGeometry(1));
   const rimLeftGeometry = scope.add(createRimGeometry(-1));
   const backingGeometry = scope.add(
@@ -674,7 +1095,7 @@ export function createCar(scope: ResourceScope): CarRig {
 
     const rim = new THREE.Mesh(
       side > 0 ? rimRightGeometry : rimLeftGeometry,
-      materials.buckets.cream,
+      materials.buckets.rim,
     );
     rim.name = 'car-rim';
     rim.castShadow = true;
@@ -685,7 +1106,7 @@ export function createCar(scope: ResourceScope): CarRig {
     backing.position.x = side * 0.106;
     spinner.add(backing);
 
-    const hub = new THREE.Mesh(hubGeometry, materials.buckets.ochre);
+    const hub = new THREE.Mesh(hubGeometry, materials.buckets.terracotta);
     hub.name = 'car-hub';
     hub.position.x = side * 0.12;
     hub.castShadow = true;

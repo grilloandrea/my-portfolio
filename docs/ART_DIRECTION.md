@@ -1,7 +1,7 @@
 # Direzione artistica — Atlante di fine estate
 
 Diorama low-poly caldo e tattile, tra plastico da studio fotografico e atlante illustrato italiano.
-Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo conduttore, non un giocattolo generico.
+Deve risultare solare, editoriale e riconoscibile; il camper compatto è il filo conduttore, non un giocattolo generico.
 
 ## Palette (token in `src/styles/tokens.css`)
 
@@ -13,7 +13,7 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 | `--color-ink-muted`       | `#59665f` | Testo secondario (5.25 su carta)  |
 | `--color-sage`            | `#71836a` | Vegetazione, dettagli             |
 | `--color-forest`          | `#2f4a3d` | Tappa contatti, accenti forti     |
-| `--color-terracotta`      | `#c65f3d` | Auto, accenti decorativi          |
+| `--color-terracotta`      | `#c65f3d` | Accenti decorativi, avanzamento   |
 | `--color-terracotta-dark` | `#9b432d` | Testo/link e focus su carta       |
 | `--color-ochre`           | `#d9a441` | Segnali, numerazione, selezione   |
 | `--color-sky`             | `#bfd4cf` | Atmosfera, luce ambiente          |
@@ -47,19 +47,20 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 
 ## Scena 3D
 
-- **Stato #6:** scena WebGL2 con strada in tre mesh (superficie crema `#efe1c9`, spalle in terra `#b9a382`, tratteggio `#927f63`), terreno low-poly a facce piatte, macchinina procedurale, polvere pooled e camera follow provvisoria. In alta: 14.314 triangoli statici (16.394 con pool polvere piena), 30 draw call di scena (31 con polvere, ~52–53 col shadow pass). La Tavola 01 resta il fallback e sfuma in 420ms al primo frame riuscito; nessun landmark né scatter ancora.
+- **Stato #6:** scena WebGL2 con strada in tre mesh (superficie crema `#efe1c9`, spalle in terra `#b9a382`, tratteggio `#927f63`), terreno low-poly a facce piatte, camper compatto procedurale, polvere pooled e camera follow provvisoria. In alta: 16.490 triangoli statici (18.570 con pool polvere piena), 31 draw call di scena (32 con polvere, ~54–55 col shadow pass). La Tavola 01 resta il fallback e sfuma in 420ms al primo frame riuscito; nessun landmark né scatter ancora.
 - **Cielo e luce:** sfondo e nebbia `#dfe8e1` (`--color-sky-soft`), sole direzionale caldo `#ffe2ba` intensità 2.3 da sinistra-retro, hemisphere cielo `#d9e7e2` / terra `#cbb28c` intensità 0.92; ACES Filmic esposizione 1.0, output sRGB; ombre PCF (mappa 2048 high / 1024 medium, assenti in low), shadow camera orto derivata dal bounds.
-- **Materiali:** `MeshStandardMaterial` senza bloom, SSAO o post-processing; mondo opaco (roughness 0.82–1.0, metalness 0), auto satinata (dettagli in “Macchinina”). Terreno con colori per vertice (prato `#a9bc90`, salvia `#7d997a`, profondo `#63826c`, paglia `#d8c08a`, sabbia `#d2bb95` vicino alla strada) e `flatShading`; strada liscia con spalle e segnaletica piatte.
+- **Materiali:** `MeshStandardMaterial` senza bloom, SSAO o post-processing; mondo opaco (roughness 0.82–1.0, metalness 0), camper satinato (dettagli in “Camper”). Terreno con colori per vertice (prato `#a9bc90`, salvia `#7d997a`, profondo `#63826c`, paglia `#d8c08a`, sabbia `#d2bb95` vicino alla strada) e `flatShading`; strada liscia con spalle e segnaletica piatte.
 - **Camera (#4–#5):** FOV 38 fisso, near 0.1, far 420. Dal #5 follow provvisoria e riutilizzabile (`cameraRig.ts`): vista posteriore/laterale rialzata sul punto a `DriveFrame.progress`, stessi parametri del #4 sulla tappa hero, soggetto nella metà opposta al pannello su desktop (≥68rem) e vista più alta e centrata su mobile; tra tappe con pannelli alterni il lato camera scivola con smorzamento 5.5/s (snap in reduced motion). Shot per tappa, lookahead e composizione definitiva: #8.
 - **Previsto (#7):** tappe 1) arco/ingresso e cipressi; 2) studio/officina; 3) deposito con targhe temporali; 4) padiglione/serra progetti; 5) belvedere e cassetta postale. Rilievo più ricco, scatter seeded (alberi, rocce, erba) con `InstancedMesh`, nuvole e movimento ambientale minimo; nessun testo principale in texture 3D.
 
-## Macchinina
+## Camper
 
-- **Proporzioni (#6):** coupé senza marchio, lunghezza 4,13 (4,18 con scarico), larghezza 1,91 ai passaruota (2,04 con specchietti), altezza 1,44; passo 2,48 (assi a −1,25/+1,23), carreggiata 1,60, ruote Ø 0,70 (raggio 0,35, gomme 0,276). Muso verso −Z, origine a terra; l'auto poggia sulla strada a `y + 0,065`.
-- **Geometria (#6):** 26 mesh, 7.720 triangoli: 10 mesh statiche fuse per materiale (carrozzeria loft a 14 sezioni, cabina vetrata a 9, tetto a 7, montanti, passaruota, paraurti, fari) + 4 ruote × 4 parti (gomma tornita, canale con 5 razze, fondo scuro, mozzo). 22 caster, nessun auto-ricevimento d'ombra.
-- **Materiali (#6):** carrozzeria terracotta `#b65335` satinata (roughness 0.58, metalness 0.04), passaruota `#8e3c29`; tetto carta `#f1e6d2` (0.84); vetri `#2f4b4b` lucidi (0.24, metalness 0.10); paraurti pietra `#cbb79b`; cerchi e cornici crema `#eadfc8` (0.50, metalness 0.16); mozzi e freccette ocra `#d9a441`; gomme `#252b27` flat (0.96); fari caldi `#fff1d2` emissivi `#ffb457` (1.3), stop `#872017` emissivi `#ff3d1e` (0.35 a riposo → 3.1 in frenata).
-- **Dinamica (#6):** ruote = −distanza/raggio (firmata, retromarcia inclusa); anteriori sterzano ±0,5 rad (28,6°) da `DriveFrame.steering` (positivo = destra); rollio max 5,4° da `speed × steering` (smorzamento 9/s), beccheggio max 2,4° da accelerazione (8/s, la pendenza è già nella terna); stop acceso se decelerazione > 2,4 u/s² e |speed| > 0,18 (12/s). In reduced motion tutto si aggancia al target senza inerzia.
-- **Polvere (#6):** pool fisso di 26 puff `InstancedMesh` (icosaedro smooth, 2.080 triangoli massimi, 1 draw call), solo oltre 2,2 u/s, ritmo 28/s saturo a 12 u/s, vita 0,45–0,8 s accorciata alle alte velocità; dietro le ruote posteriori in avanti, davanti alle anteriori in retromarcia. Assente in qualità bassa e reduced motion; si esaurisce da sola a veicolo fermo.
+- **Sagoma e proporzioni:** camper compatto senza marchio, 4,48×1,86×2,30 (2,01 con specchietti e tendalino, 4,64 con la ruota di scorta); passo 2,78 (assi a −1,40/+1,38), carreggiata 1,60, ruote Ø 0,70 (raggio 0,35, gomme 0,276). Van a una volumetria con muso arrotondato, parabrezza inclinato, spalle del tetto morbide e pop-top rialzato; muso verso −Z, origine a terra, poggia sulla strada a `y + 0,065`. Le gomme toccano il piano stradale (un vertice del battistrada a 270°).
+- **Geometria:** 27 mesh, 9.896 triangoli: 11 mesh statiche fuse per materiale (fasce inferiore e superiore a loft, bordo e calotta del pop-top, cornici con foro e vetri incassati di 13 mm, fascia di cintura, tendalino destro, ruota di scorta, paraurti, emblema, fari) + 4 ruote × 4 parti (gomma tornita, cerchio a 5 razze, fondo scuro, mozzo). 23 caster, nessun auto-ricevimento d'ombra.
+- **Palette bicolore:** fascia inferiore verde bosco `#355645` satinata (roughness 0.54, metalness 0.05) e passaruota `#274437`; fascia superiore, bordo del pop-top e specchietti crema calda `#f3ead7` (0.56, metalness 0.03); calotta del pop-top, fascia di cintura, tendalino, emblema e mozzi in terracotta `#c65f3d` (0.60, metalness 0.03). Vetri blu-verde profondo `#3a5d5c` (0.22, metalness 0.06), cornici e telaio `#2b3430`, paraurti pietra `#cbb79b`, cerchi e cornici dei fari crema `#eadfc8` (0.50, metalness 0.16), gomme `#252b27` flat (0.96). Fari caldi `#fff1d2` emissivi `#ffb457` (1.3), stop `#872017` emissivi `#ff3d1e` (0.35 a riposo → 3.1 in frenata). Nessun giallo né tetto scuro.
+- **Dettagli:** pop-top terracotta su bordo crema, tendalino laterale chiuso sul lato destro, finestrino cabina inclinato e finestra abitativa (più lunga a sinistra, corta a destra), lunotto posteriore, ruota di scorta con disco crema e mozzo terracotta, paraurti in pietra, specchietti crema su stelo scuro, maniglie, emblema tondo con anello e baffi crema, fari tondi e stop con cornice crema, tergicristalli.
+- **Dinamica:** ruote = −distanza/raggio (firmata, retromarcia inclusa); anteriori sterzano ±0,46 rad (26,4°) da `DriveFrame.steering` (positivo = destra); rollio max 6,0° da `speed × steering` (smorzamento 7.5/s), beccheggio max 2,9° da accelerazione (7/s, la pendenza è già nella terna); stop acceso se decelerazione > 2,4 u/s² e |speed| > 0,18 (12/s). In reduced motion tutto si aggancia al target senza inerzia.
+- **Polvere (#6):** pool fisso di 26 puff `InstancedMesh` (icosaedro smooth, 2.080 triangoli massimi, 1 draw call), solo oltre 2,2 u/s, ritmo 28/s saturo a 12 u/s, vita 0,45–0,8 s accorciata alle alte velocità; dietro le ruote posteriori (asse a +1,38) in avanti, davanti alle anteriori (asse a −1,40) in retromarcia. Assente in qualità bassa e reduced motion; si esaurisce da sola a veicolo fermo.
 
 ## Camera e movimento
 
@@ -67,7 +68,7 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 - Shot di tappa derivati da `layout`: macchina/landmark nella metà opposta al testo; mobile con vista più alta.
 - Smorzamento indipendente dal frame rate; niente shake, zoom o FOV animato.
 - UI: hover −2px + ombra lieve; reveal future opacità + ≤24px, una volta, stagger breve; easing `cubic-bezier(.22,1,.36,1)`, 320–450ms.
-- `prefers-reduced-motion`: niente Lenis, smooth scroll o inerzia 3D; drive, auto e camera si agganciano al target, ancore istantanee; niente reveal, polvere, ambient; shot statici per tappa.
+- `prefers-reduced-motion`: niente Lenis, smooth scroll o inerzia 3D; drive, camper e camera si agganciano al target, ancore istantanee; niente reveal, polvere, ambient; shot statici per tappa.
 
 ## Checklist anti-AI slop
 
