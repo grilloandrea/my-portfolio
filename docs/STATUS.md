@@ -1,7 +1,7 @@
 # Stato
 
-Fase attuale: **#4 Fondazioni Three.js, route data-driven e fallback WebGL completato**.
-Prossimo prompt: **#5 Scroll engine, ancore e sincronizzazione del percorso**.
+Fase attuale: **#5 Scroll engine, ancore e sincronizzazione del percorso completato**.
+Prossimo prompt: **#6 Macchinina procedurale e dinamica veicolare**.
 Repo: `https://github.com/grilloandrea/my-portfolio` (pubblico, `main` tracciato). URL produzione: non configurato.
 
 ## Roadmap
@@ -10,7 +10,7 @@ Repo: `https://github.com/grilloandrea/my-portfolio` (pubblico, `main` tracciato
 - [x] #2 Modello dati tipizzato e placeholder realistici
 - [x] #3 Prerender HTML e design system editoriale responsive
 - [x] #4 Fondazioni Three.js, route data-driven e fallback WebGL
-- [ ] #5 Scroll engine, ancore e sincronizzazione del percorso
+- [x] #5 Scroll engine, ancore e sincronizzazione del percorso
 - [ ] #6 Macchinina procedurale e dinamica veicolare
 - [ ] #7 Terreno, landmark data-driven e mondo vivo
 - [ ] #8 Camera cinematografica e composizione per tappa
@@ -24,34 +24,35 @@ Repo: `https://github.com/grilloandrea/my-portfolio` (pubblico, `main` tracciato
 
 ## Decisioni recenti
 
-- Stack: Vite 8 + TypeScript 6 + Three vanilla + Lenis; UI statica prerenderizzata via plugin Vite. TypeScript fissato a `6.0.3` (peer `typescript-eslint`).
-- Styling: CSS custom properties + WAAPI, nessun framework CSS o libreria motion aggiuntiva; BEM e breakpoint 68rem/40rem. Hosting previsto: GitHub Pages con GitHub Actions e base `VITE_BASE`.
-- Font self-hosted via Fontsource: Fraunces Variable e Manrope Variable (OFL-1.1).
-- Contenuti in `src/content/` con tipi, registry, validazione runtime; placeholder #2: 5 tappe, 4 progetti, 3 esperienze; link, email, social, sito e CV = `null`.
-- #3 Prerender: plugin `transformIndexHtml` (`order: 'pre'`) → `injectPortfolioHtml` → `renderHeadTags` + `renderStatic`; HTML completo (~62 kB, ~14 kB gzip) senza JS. Sotto 68rem header 5.25rem e scena fissa in alto `clamp(18rem, 42svh, 24rem)`; da 68rem scena fissa e pannelli alternati 41rem/47rem; tavole SVG locali per i progetti.
-- #4 Route: `buildRoute(stops)` puro → Catmull-Rom centripeta; hint `length` (default 20), `turn` in radianti (default 0, positivo = destra/+X), `rise` (default 0); stop frame con progresso ad arco (0..1); estensioni 9 u in ingresso e 10 u in uscita; `sampleAt`/`sampleAtDistance`; nessuna coordinata hardcoded.
-- #4 Scena: import dinamico di Three dopo il primo paint (chunk separato ~560 kB min / 141 kB gzip); WebGL2, ACES, sRGB, `PCFShadowMap`; sole caldo 2.3 + hemisphere 0.92; strada a 3 mesh, terreno low-poly; qualità iniziale high/medium/low da device, viewport e Save-Data. Camera statica sulla tappa hero con soggetto nella safe area opposta al pannello; nessun loop RAF.
-- #4 Robustezza: `ResourceScope` LIFO + `dispose()` idempotente + `import.meta.hot.dispose`; `data-scene-state` (`loading`/`ready`/`fallback`); `webglcontextlost` → Tavola 01, `webglcontextrestored` → nuovo render; WebGL assente o import fallito → fallback senza eccezioni.
+- Stack: Vite 8 + TypeScript 6 (`6.0.3`) strict + Three vanilla + Lenis; UI prerenderizzata via plugin Vite. Hosting previsto: GitHub Pages con GitHub Actions e base `VITE_BASE`.
+- Styling: CSS custom properties + WAAPI, BEM, breakpoint 68rem/40rem; font self-hosted Fraunces Variable e Manrope Variable (OFL-1.1). Contenuti in `src/content/` con validazione runtime; placeholder #2 con link, email, social, sito e CV = `null`.
+- #3 Prerender: `injectPortfolioHtml` → `renderHeadTags` + `renderStatic`; sotto 68rem header 5.25rem e scena in alto `clamp(18rem, 42svh, 24rem)`; da 68rem scena fissa e pannelli alternati; tavole SVG locali per i progetti.
+- #4 Route: `buildRoute(stops)` → Catmull-Rom centripeta; hint `length`/`turn`/`rise`; stop frame con `progress` ad arco; estensioni 9 u + 10 u; scena WebGL2 con import dinamico, `PCFShadowMap`, `ResourceScope`, fallback `data-scene-state`.
+- #5 Scroll: `ScrollJourney` misura le ancore reali (`top − scrollMarginTop`), le mappa sugli `u` di `route.stops` con interpolazione lineare a tratti, clampa a `[0, maxScroll]` e ricalcola su resize, `ResizeObserver`, font e load. Snapshot `{ scrollY, maxScroll, progress, targetU, activeId, activeIndex }` dallo scroll reale.
+- #5 Loop e Lenis: un solo loop RAF in `ScrollJourney` (`autoRaf: false`, `syncTouch: false`, `smoothKeyboard: false`, `lerp: 0.09`), pausa con `document.hidden`; in reduced motion Lenis non esiste e tutto è istantaneo. UI (menu, focus, barra header) segue lo scroll reale; solo il 3D è smorzato.
+- #5 Drive e camera: `ScrollDriveSource` con smorzatore critico esatto (ω 3.6/s, nessun overshoot, indipendente dal frame rate, aggancio immediato all'avvio) → `DriveFrame` con `speed` firmata, `acceleration`, `steering`; `cameraRig` follow provvisoria con lato camera smorzato tra layout alterni (hero identica al #4).
+- #5 Navigazione: click delegato su tutti i link `#id` → `scrollToAnchor`, `history.pushState`, focus su main/sezione; `aria-current="location"` sul link attivo; barra `.scroll-progress` iniettata nell'header. CSS `scroll-behavior: smooth` rimosso.
 
 ## Gotcha attivi
 
-- `meta robots noindex` resta in `dist/index.html` fino a #13.
+- `meta robots noindex` resta in `dist/index.html` fino a #13; le tavole SVG progetto sono fallback locali da sostituire con media reali in #13.
 - `stylelint` gira solo su `src/**/*.css`; `tsconfig.json` include solo `src/` (`tests/` passa da Vitest, non da `tsc`/ESLint).
-- I moduli importati da `vite.config.ts` usano import relativi con `.ts` esplicito (config loader nativo di Vite).
-- `package-lock.json` è versionato; non eseguire `npm audit fix --force` o upgrade major non pianificati.
-- Con npm 12 `npm run dev -- --host ...` viene letto come flag npm: usare `npx vite --host ...`.
-- Three 0.188 ha rimosso `PCFSoftShadowMap`: usare `PCFShadowMap` per evitare warning in console.
-- `vite.config.ts` alza `chunkSizeWarningLimit` a 650 kB: lo chunk lazy della scena (Three) è ~560 kB min, il main resta ~2.9 kB.
-- La scena è statica sulla tappa hero: mancano scroll (#5), auto (#6), landmark (#7), shot per tappa (#8). Non rimuovere `[data-scene-fallback]`.
-- La `route` del primo stop è ignorata (origine fissa); gli hint `turn` positivi girano verso destra (+X) guardando verso −Z.
-- Le tavole SVG progetto sono fallback editoriali locali, non screenshot: sostituirle con media reali in #13.
+- I moduli importati da `vite.config.ts` usano import relativi con `.ts` esplicito. `package-lock.json` è versionato: niente `npm audit fix --force` o major non pianificati. Con npm 12 usare `npx vite --host ...`, non `npm run dev -- --host`.
+- Three 0.188 ha rimosso `PCFSoftShadowMap`: usare `PCFShadowMap`. `chunkSizeWarningLimit` è 650 kB: il main ora pesa ~40 kB (Lenis + scroll engine), la scena lazy ~563 kB (Three).
+- Non reintrodurre `scroll-behavior: smooth` CSS: rendeva animati refresh e scroll restoration e si sovrapponeva a Lenis. Lo smooth scroll è solo di Lenis/`navigation.ts`; senza JS i link `#id` restano ancore native.
+- `ScrollJourney` parte con progressi uniformi di fallback; `createJourney` li sostituisce con `route.stops.progress` prima di creare il drive. La UI non legge `targetU`, quindi il fallback non è visibile.
+- Su mobile l'ancora dell'ultima tappa può superare `maxScroll`: viene clampata sul fondo (Contatti attivo a fine pagina). Non hardcodare offset: tutto deriva da `scroll-margin-top` misurato.
+- Lenis a fine animazione programma 2 rAF one-shot (`scrollend`): non sono un secondo loop. Il loop RAF è solo in `ScrollJourney` (0 rAF pendenti da fermo; stack verificati durante il wheel).
+- La camera è follow provvisoria (#5): mancano auto (#6), landmark/scatter (#7), shot per tappa e lookahead (#8). Non rimuovere `[data-scene-fallback]`.
+- La `route` del primo stop è ignorata (origine fissa); `turn` positivi girano verso destra (+X) guardando verso −Z.
 
 ## Ultima verifica
 
-- Data: 2026-12-24. Node `v22.23.5`, npm `12.2.3`, Git `2.56.1`; `gh` autenticato (`grilloandrea`), remoto `origin` collegato e `main` pushato (`f44a69e`).
-- Esito #4: typecheck, lint, lint:css, format:check, test:run (30/30: 13 contenuti + 7 prerender + 10 route) e build OK. Chunk: HTML 62.30 kB (14.13 kB gzip), CSS 33.89 kB (9.46 kB gzip), main JS 2.92 kB (1.39 kB gzip), scena lazy 559.90 kB (141.14 kB gzip).
-- Chrome headless via CDP su preview, viewport 1440×900, 1280×720, 768×1024, 390×844, 360×800: scena `ready`, canvas opacità 1, Tavola 01 opacità 0, nessun overflow, 0 errori/warning/eccezioni.
-- DPR: 1440×900 @2x → buffer 2520×1449 (cap 1.75); 390×844 @3x → buffer 585×405 (cap 1.5). Resize 1440×900 → 1100×760 → 390×844 → 1280×720 senza reload: canvas e stato aggiornati.
-- Resilienza: `loseContext()` → `fallback` con Tavola 01; `restoreContext()` → `ready`; WebGL bloccato → `fallback`, 5 sezioni, 4 card, 10 link, testo selezionabile, click “Esplora i progetti” → `#projects` in cima; chunk scena bloccato → `fallback` con 1 warning e contenuti intatti.
-- Dev server + HMR: modifica a `materials.ts` → reload, scena di nuovo `ready`, nessun errore. Budget high: 6.594 triangoli (terreno 4.900 + strada 1.694), 4 draw call, 1 shadow map 2048; route 89.15 u, 273 campioni.
-- Prossimo #5: `ScrollJourney`/`anchors`, `ScrollDriveSource`, loop RAF condiviso e pausa `document.hidden`; camera ancora statica fino al #8.
+- Data: 2026-12-24. Node `v22.23.5`, npm `12.2.3`, Git `2.56.1`; `gh` autenticato (`grilloandrea`), `origin` = `https://github.com/grilloandrea/my-portfolio.git`, `main` allineato.
+- Esito #5: typecheck, lint, lint:css, format:check, test:run (53/53: 13 contenuti + 7 prerender + 10 route + 8 anchors + 9 drive + 6 cameraRig) e build OK. Chunk: HTML 62.30 kB (14.14 kB gzip), CSS 34.72 kB (9.67 kB gzip), main JS 39.91 kB (12.33 kB gzip), scena lazy 563.17 kB (141.88 kB gzip).
+- Chrome headless CDP su preview (1440×900 salvo mobile): scroll lento 5×110 → 550 px (u 0.125), veloce 3×900 → esperienze (u 0.750), reverse −1200 → 2050 px (u 0.510), sempre finiti e con menu/barra sincroni; salto da menu → Progetti animato (hash `#projects`, focus su `projects`, `aria-current`, u 0.775); back ripristina esperienze (2050 px, u 0.510).
+- Refresh a metà pagina: con hash (`#experience`, 1898 px) e con scroll restoration (900 px) il primo snapshot dopo `ready` è già 0.479/0.204 con sezione attiva corretta e 0 rAF pendenti; nessuna animazione da 0.
+- Resize 1440×900 → 1100×760 → 390×844 → 1440×900: ancore ricalcolate, fondo pagina → contatti con u 1.000; mobile 390×844 @2x: touch nativo (`window.lenis.touch` assente), 12 swipe fino a 5684 px (contatti, u 1.000), nessun overflow.
+- Reduced motion: nessuna classe `lenis`, click → Progetti istantaneo (3377 px, u 0.775), rotella nativa, 0 rAF pendenti. Pausa tab nascosto: scrollY fermo a 57 px e 0 rAF pendenti, poi riprende fino a contatti (4702 px, u 1.000). Fallback WebGL: stato `fallback`, navigazione/barra/menu attivi (about a 900 px, u 0.189).
+- RAF: da fermo 0 pendenti; durante wheel solo stack `ScrollJourney.schedule` (max 1 pendente); a fine animazione Lenis somma 2 one-shot (max 3). Dev server + HMR su `ScrollJourney.ts`: reload, scena `ready`, 1 sola barra, 0 errori/warning/eccezioni in tutti i test.
+- Prossimo #6: `car/createCar.ts` + `car/animateCar.ts` alimentati da `DriveFrame` (`progress`, `speed`, `acceleration`, `steering`); niente fisica né guida libera.

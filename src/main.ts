@@ -1,14 +1,22 @@
 import '@fontsource-variable/fraunces';
 import '@fontsource-variable/manrope';
+import 'lenis/dist/lenis.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
 import './styles/components.css';
+import { stops } from './content/journey.ts';
 import type { JourneyHandle } from './scene/createJourney.ts';
+import { ScrollJourney } from './scroll/ScrollJourney.ts';
+import { initNavigation, type NavigationHandle } from './ui/navigation.ts';
+import { initScrollProgress, type ScrollProgressHandle } from './ui/progress.ts';
 
 document.documentElement.dataset.ready = 'true';
 
 let journey: JourneyHandle | null = null;
+let navigation: NavigationHandle | null = null;
+let progress: ScrollProgressHandle | null = null;
+let scrollJourney: ScrollJourney | null = null;
 let disposed = false;
 
 function markSceneFallback(): void {
@@ -33,17 +41,24 @@ function afterFirstPaint(task: () => void): void {
   });
 }
 
+// Scroll engine, navigazione e barra di avanzamento partono subito:
+// funzionano anche se WebGL o lo chunk della scena non sono disponibili.
+scrollJourney = new ScrollJourney({ stops });
+navigation = initNavigation(scrollJourney);
+progress = initScrollProgress(scrollJourney);
+
 afterFirstPaint(() => {
-  if (disposed) {
+  if (disposed || !scrollJourney) {
     return;
   }
+  const scroll = scrollJourney;
   // Three.js e la scena vivono in uno chunk separato, caricato solo ora.
   import('./scene/createJourney.ts')
     .then(({ createJourney }) => {
       if (disposed) {
         return;
       }
-      journey = createJourney();
+      journey = createJourney({ scroll });
     })
     .catch((error: unknown) => {
       markSceneFallback();
@@ -56,5 +71,11 @@ if (import.meta.hot) {
     disposed = true;
     journey?.dispose();
     journey = null;
+    navigation?.dispose();
+    navigation = null;
+    progress?.dispose();
+    progress = null;
+    scrollJourney?.dispose();
+    scrollJourney = null;
   });
 }

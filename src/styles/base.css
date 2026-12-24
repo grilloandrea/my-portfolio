@@ -15,11 +15,9 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
+/* Niente `scroll-behavior: smooth` globale: lo smooth scroll è gestito da Lenis e
+   navigation.ts solo con JS e senza reduced motion. Così refresh, scroll restoration
+   e ancore native restano immediati e non si sovrappongono all'animazione. */
 
 body {
   min-width: 20rem;

@@ -2,7 +2,7 @@
 
 Portfolio personale con un diorama 3D low-poly guidato dallo scroll: una piccola auto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti). I testi restano HTML accessibile e leggibile anche senza WebGL.
 
-**Stato:** #4 completato — contenuti tipizzati, layout editoriale prerenderizzato e scena 3D statica su percorso data-driven con fallback WebGL; scroll, auto, landmark e camera cinematografica arrivano dal #5.
+**Stato:** #5 completato — scroll engine con ancore reali, drive smorzato, camera follow provvisoria, menu attivo e barra di avanzamento; auto, landmark e camera cinematografica arrivano dal #6.
 
 ## Requisiti
 
@@ -38,18 +38,20 @@ Apri l'URL stampato da Vite (di solito `http://localhost:5173`).
 ```text
 AGENTS.md              entrypoint e regole per agenti
 docs/                  architettura, arte, contenuti, stato
-src/main.ts            entry client: font, stili, import dinamico scena
+src/main.ts            entry client: font, stili, scroll engine, scena lazy
 src/content/           dati tipizzati, validazione, placeholder
-src/ui/                renderStatic, escaping HTML, asset SVG
+src/ui/                renderStatic, asset SVG, navigazione, barra avanzamento
+src/scroll/            ancore pure, ScrollJourney (Lenis + loop RAF unico)
+src/drive/             DriveSource e ScrollDriveSource
 src/styles/            token, base, layout responsive, componenti
-src/scene/             route, renderer, qualità, materiali, strada, terreno
+src/scene/             route, renderer, camera follow, qualità, strada, terreno
 src/config.ts          base URL, assetUrl, costanti sito
 index.html             template con segnaposto per il prerender
 vite.config.ts         alias "@", plugin prerender, config Vitest
-tests/                 unit contenuti, prerender e route
+tests/                 unit contenuti, prerender, route, ancore, drive, camera
 ```
 
-La struttura completa prevista (scroll, macchinina, landmark, camera, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+La struttura completa prevista (macchinina, landmark, camera cinematografica, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Documentazione
 

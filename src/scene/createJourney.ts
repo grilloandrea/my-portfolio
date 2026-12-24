@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { stops } from '../content/journey.ts';
+import { ScrollDriveSource } from '../drive/ScrollDriveSource.ts';
+import type { ScrollJourney } from '../scroll/ScrollJourney.ts';
+import { createCameraRig, measureSafeFraction, type CameraViewport } from './cameraRig.ts';
 import { createMaterials, SCENE_COLORS } from './materials.ts';
 import { resolveInitialQuality, type QualityProfile } from './quality.ts';
 import {
@@ -11,17 +14,14 @@ import {
   SCENE_NEAR,
 } from './renderer.ts';
 import { ResourceScope } from './resources.ts';
-import { buildRoute, type JourneyRoute, type RouteStopFrame } from './route.ts';
+import { buildRoute, type JourneyRoute } from './route.ts';
 import { createRoad } from './world/road.ts';
 import { createTerrain } from './world/terrain.ts';
 
 const HOST_SELECTOR = '[data-scene-host]';
 const CANVAS_SELECTOR = '[data-scene-canvas]';
 const OVERLAY_MEDIA_QUERY = '(min-width: 68rem)';
-const PANEL_WIDTH_REM = 41;
-const GUTTER_MAX_REM = 3.25;
-const PANEL_GUTTER_RATIO = 0.036;
-const UP = new THREE.Vector3(0, 1, 0);
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 type SceneState = 'loading' | 'ready' | 'fallback';
 
@@ -33,6 +33,11 @@ export interface CreateJourneyOptions {
   readonly root?: ParentNode;
   /** Per test e debug: forza un profilo qualità invece di rilevarlo. */
   readonly quality?: QualityProfile;
+  /**
+   * Motore di scroll condiviso: fornisce `targetU` e l'unico loop RAF.
+   * Senza scroll la scena resta statica sulla prima tappa (come nel #4).
+   */
+  readonly scroll?: ScrollJourney | null;
 }
 
 const NOOP_HANDLE: JourneyHandle = {
@@ -41,10 +46,15 @@ const NOOP_HANDLE: JourneyHandle = {
   },
 };
 
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
 /**
  * Bootstrap della scena 3D: importata dinamicamente dopo il primo paint.
- * Monta renderer, luci, strada e terreno sulla prima tappa; se WebGL2 non è
- * disponibile lascia visibile la tavola SVG e non registra nulla.
+ * Monta renderer, luci, strada e terreno; il movimento segue lo scroll tramite
+ * `ScrollDriveSource` e la camera follow provvisoria, dentro il loop RAF di `ScrollJourney`.
+ * Se WebGL2 non è disponibile lascia visibile la tavola SVG e non registra nulla.
  */
 export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle {
   const root = options.root ?? document;
@@ -55,6 +65,7 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
   }
 
   const quality = options.quality ?? resolveInitialQuality();
+  const scroll = options.scroll ?? null;
   const scope = new ResourceScope();
   let disposed = false;
 
@@ -76,41 +87,66 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
     });
 
     const route = buildRoute(stops);
+    // I progressi ad arco di curva delle tappe aggiornano la mappatura delle ancore.
+    scroll?.setStopProgress(route.stops.map((stop) => stop.progress));
+
     const scene = createScene(route, quality, scope);
     const camera = new THREE.PerspectiveCamera(SCENE_FOV, 1, SCENE_NEAR, SCENE_FAR);
-    const heroStop = route.stops[0];
+    const rig = createCameraRig(camera, route);
+    const drive = new ScrollDriveSource({
+      route,
+      getTargetU: () => scroll?.targetU ?? 0,
+      reducedMotion: () => scroll?.reducedMotion ?? prefersReducedMotion(),
+    });
 
     let ready = false;
-    let lastWidth = 0;
-    let lastHeight = 0;
-    let lastOverlay: boolean | null = null;
+    let contextLost = false;
+    let viewportKey = '';
+    let progressLabel = '';
+    let lastFrame = drive.update(0);
 
-    const renderFrame = (width: number, height: number, overlay: boolean, force: boolean): void => {
-      if (disposed) {
-        return;
+    const publishProgress = (progress: number): void => {
+      const label = progress.toFixed(3);
+      if (label !== progressLabel) {
+        progressLabel = label;
+        host.dataset.sceneProgress = label;
       }
-      if (width <= 0 || height <= 0) {
-        return;
-      }
-      if (!force && width === lastWidth && height === lastHeight && overlay === lastOverlay) {
-        return;
-      }
-      lastWidth = width;
-      lastHeight = height;
-      lastOverlay = overlay;
+    };
+    publishProgress(lastFrame.progress);
 
-      resizeRenderer(renderer, camera, width, height, quality.maxPixelRatio);
-      if (heroStop) {
-        const safeFraction = overlay ? measureSafeFraction(width) : 0.5;
-        frameHero(camera, heroStop, width, height, overlay, safeFraction);
-      }
-      renderer.render(scene, camera);
-
+    const markReady = (): void => {
       if (!ready) {
         ready = true;
         setState('ready');
       }
     };
+
+    /** Avanza drive e camera, aggiorna l'attributo di stato e disegna; true se servono altri frame. */
+    const applyFrame = (deltaSeconds: number, snap: boolean): boolean => {
+      lastFrame = drive.update(deltaSeconds);
+      rig.update(lastFrame, deltaSeconds, snap);
+      publishProgress(lastFrame.progress);
+      if (!contextLost) {
+        renderer.render(scene, camera);
+        markReady();
+      }
+      return !drive.isSettled || !rig.isSettled;
+    };
+
+    const onFrame = (deltaSeconds: number): boolean => {
+      if (disposed) {
+        return false;
+      }
+      return applyFrame(deltaSeconds, scroll?.reducedMotion ?? prefersReducedMotion());
+    };
+
+    const readRem = (): number => {
+      const size = Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+      return Number.isFinite(size) && size > 0 ? size : 16;
+    };
+
+    const readOverlay = (): boolean =>
+      typeof window.matchMedia === 'function' && window.matchMedia(OVERLAY_MEDIA_QUERY).matches;
 
     const measure = (force: boolean): void => {
       if (disposed) {
@@ -121,8 +157,21 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
       if (width <= 0 || height <= 0) {
         return;
       }
-      const overlay = window.matchMedia(OVERLAY_MEDIA_QUERY).matches;
-      renderFrame(width, height, overlay, force);
+      const overlay = readOverlay();
+      const safeFraction = overlay ? measureSafeFraction(width, readRem()) : 0.5;
+      const key = `${width}x${height}:${overlay ? 'overlay' : 'compact'}:${safeFraction.toFixed(4)}`;
+      if (!force && key === viewportKey) {
+        return;
+      }
+      if (key !== viewportKey) {
+        viewportKey = key;
+        resizeRenderer(renderer, camera, width, height, quality.maxPixelRatio);
+        const viewport: CameraViewport = { width, height, overlay, safeFraction };
+        rig.setViewport(viewport);
+      }
+      if (!contextLost) {
+        applyFrame(0, false);
+      }
     };
 
     if (typeof ResizeObserver === 'function') {
@@ -139,14 +188,20 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
     });
     scope.listen(canvas, 'webglcontextlost', (event) => {
       event.preventDefault();
+      contextLost = true;
       ready = false;
       setState('fallback');
     });
     scope.listen(canvas, 'webglcontextrestored', () => {
+      contextLost = false;
       measure(true);
     });
 
     measure(true);
+
+    if (scroll) {
+      scope.defer(scroll.addFrameListener(onFrame));
+    }
   } catch (error) {
     scope.dispose();
     setState('fallback');
@@ -172,7 +227,7 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
   return handle;
 }
 
-/** Scena, luci e mondo statico della prima tappa (senza loop: rendering su richiesta). */
+/** Scena, luci e mondo statico (senza loop proprio: i frame arrivano da ScrollJourney). */
 function createScene(
   route: JourneyRoute,
   quality: QualityProfile,
@@ -232,74 +287,4 @@ function addLighting(scene: THREE.Scene, route: JourneyRoute, quality: QualityPr
     sun.shadow.normalBias = 0.04;
   }
   scene.add(sun);
-}
-
-/**
- * Frazione orizzontale del centro della safe area desktop, opposta al pannello
- * (41rem + gutter). Serve a comporre la prima tappa senza sovrapporre il soggetto.
- */
-function measureSafeFraction(viewportWidth: number): number {
-  const rootFontSize = Number.parseFloat(
-    window.getComputedStyle(document.documentElement).fontSize,
-  );
-  const rem = Number.isFinite(rootFontSize) && rootFontSize > 0 ? rootFontSize : 16;
-  const gutter = Math.min(Math.max(viewportWidth * PANEL_GUTTER_RATIO, rem), rem * GUTTER_MAX_REM);
-  const safeStart = gutter + rem * PANEL_WIDTH_REM;
-  if (safeStart >= viewportWidth) {
-    return 0.5;
-  }
-  return (safeStart + viewportWidth) / (2 * viewportWidth);
-}
-
-/**
- * Inquadratura statica iniziale sulla prima tappa (#4).
- * Gli shot cinematografici e lo scroll arrivano nell'#8; qui la camera guarda
- * la tappa hero con il soggetto nella metà opposta al pannello.
- */
-function frameHero(
-  camera: THREE.PerspectiveCamera,
-  stop: RouteStopFrame,
-  width: number,
-  height: number,
-  overlay: boolean,
-  safeFraction: number,
-): void {
-  const aspect = width / Math.max(1, height);
-  const forward = new THREE.Vector3(stop.tangent.x, 0, stop.tangent.z);
-  if (forward.lengthSq() < 1e-8) {
-    forward.set(0, 0, -1);
-  }
-  forward.normalize();
-  const right = new THREE.Vector3(-forward.z, 0, forward.x);
-  // Verso il pannello: la camera si sposta lì e il soggetto resta nella safe area opposta.
-  const side = stop.layout === 'left' ? -1 : 1;
-
-  const back = overlay ? 11.2 : 11.8;
-  const up = overlay ? 5.9 : 5.8;
-  const lateral = overlay ? 3.8 : 1.5;
-  const lookAhead = overlay ? 5.4 : 4.6;
-  const targetUp = 0.9;
-
-  const target = new THREE.Vector3()
-    .copy(stop.position)
-    .addScaledVector(forward, lookAhead)
-    .addScaledVector(UP, targetUp);
-
-  let shift = 0;
-  if (overlay) {
-    const cameraDistance = Math.hypot(back + lookAhead, up - targetUp, lateral);
-    const halfWidthAtTarget =
-      Math.tan(THREE.MathUtils.degToRad(SCENE_FOV / 2)) * cameraDistance * aspect;
-    shift = (safeFraction - 0.5) * 2 * halfWidthAtTarget * 0.86;
-  }
-  target.addScaledVector(right, side * shift);
-
-  camera.position
-    .copy(stop.position)
-    .addScaledVector(forward, -back)
-    .addScaledVector(right, side * lateral)
-    .addScaledVector(UP, up);
-  camera.lookAt(target);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
 }

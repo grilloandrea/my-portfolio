@@ -42,14 +42,15 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 - **Card progetto:** anteprima 16:10, poi meta categoria/anno, titolo, sommario, stack; orizzontali da 40rem, verticali sotto. Senza media reali usano tavole SVG editoriali per categoria (`assets.ts`), non screenshot finti.
 - **Dettagli tattili:** passaporto hero con sigillo “AR”, indice competenze a righe, timeline con rail e diamond, cartolina contatti con bordo airmail e timbro. Hover −2px e ombra lieve, transizioni 180–320ms.
 - Focus visibile 3px `--color-focus` con offset 3px; skip link “Vai al contenuto” sempre primo nel DOM; hover mai unico segnale.
+- **Tappa attiva e avanzamento (#5):** il link corrente del menu ha `aria-current="location"` (testo ink, fondo `--color-paper-deep`, sottolineatura interna 2px terracotta: non solo colore). Una barra terracotta da 2px sul bordo inferiore dell'header (`scaleX`, senza transizioni, `aria-hidden`) segue l'avanzamento del documento sullo scroll reale.
 - Icone SVG locali lineari, nessuna emoji. Niente modali o animazioni avanzate prima di #9–#10.
 
 ## Scena 3D
 
-- **Stato #4:** scena statica WebGL2 con 4 draw call: strada in tre mesh (superficie crema `#efe1c9`, spalle in terra `#b9a382`, tratteggio `#927f63`), terreno low-poly a facce piatte. La Tavola 01 resta il fallback (anche con WebGL bloccato o contesto perso) e sfuma in 420ms al primo frame riuscito; nessun landmark, scatter o auto ancora.
+- **Stato #5:** scena WebGL2 con 4 draw call: strada in tre mesh (superficie crema `#efe1c9`, spalle in terra `#b9a382`, tratteggio `#927f63`), terreno low-poly a facce piatte, camera follow provvisoria lungo il percorso. La Tavola 01 resta il fallback (anche con WebGL bloccato o contesto perso) e sfuma in 420ms al primo frame riuscito; nessun landmark, scatter o auto ancora.
 - **Cielo e luce:** sfondo e nebbia `#dfe8e1` (`--color-sky-soft`), sole direzionale caldo `#ffe2ba` intensità 2.3 da sinistra-retro, hemisphere cielo `#d9e7e2` / terra `#cbb28c` intensità 0.92; ACES Filmic esposizione 1.0, output sRGB; ombre PCF (mappa 2048 high / 1024 medium, assenti in low), shadow camera orto derivata dal bounds.
 - **Materiali:** `MeshStandardMaterial` opachi/satinati (roughness 0.82–1.0, metalness 0), nessun bloom, SSAO o post-processing. Terreno con colori per vertice (prato `#a9bc90`, salvia `#7d997a`, profondo `#63826c`, paglia `#d8c08a`, sabbia `#d2bb95` vicino alla strada) e `flatShading`; strada liscia con spalle e segnaletica piatte.
-- **Camera #4:** FOV 38 fisso, near 0.1, far 420; inquadratura statica sulla tappa hero, dietro e di lato, con il soggetto nella metà opposta al pannello su desktop (≥68rem) e vista più alta e centrata nella finestra scena su mobile. Nessuno shot per tappa né scroll: #8.
+- **Camera (#4–#5):** FOV 38 fisso, near 0.1, far 420. Dal #5 follow provvisoria e riutilizzabile (`cameraRig.ts`): vista posteriore/laterale rialzata sul punto a `DriveFrame.progress`, stessi parametri del #4 sulla tappa hero, soggetto nella metà opposta al pannello su desktop (≥68rem) e vista più alta e centrata su mobile; tra tappe con pannelli alterni il lato camera scivola con smorzamento 5.5/s (snap in reduced motion). Shot per tappa, lookahead e composizione definitiva: #8.
 - **Previsto (#6–#7):** tappe 1) arco/ingresso e cipressi; 2) studio/officina; 3) deposito con targhe temporali; 4) padiglione/serra progetti; 5) belvedere e cassetta postale. Rilievo più ricco, scatter seeded (alberi, rocce, erba) con `InstancedMesh`, nuvole e movimento ambientale minimo; nessun testo principale in texture 3D.
 
 ## Macchinina
@@ -61,11 +62,11 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 
 ## Camera e movimento
 
-- FOV fisso 38° (fissato nel #4); dal #8 durante il moto vista posteriore/laterale rialzata con lookahead.
+- FOV fisso 38°; dal #5 follow provvisorio posteriore/laterale rialzato con lato smorzato; dal #8 shot per tappa con lookahead.
 - Shot di tappa derivati da `layout`: macchina/landmark nella metà opposta al testo; mobile con vista più alta.
 - Smorzamento indipendente dal frame rate; niente shake, zoom o FOV animato.
 - UI: hover −2px + ombra lieve; reveal future opacità + ≤24px, una volta, stagger breve; easing `cubic-bezier(.22,1,.36,1)`, 320–450ms.
-- `prefers-reduced-motion`: niente smooth scroll, inerzia, reveal, polvere, ambient; shot statici per tappa.
+- `prefers-reduced-motion`: niente Lenis, smooth scroll o inerzia 3D; drive e camera si agganciano al target, ancore istantanee; niente reveal, polvere, ambient; shot statici per tappa.
 
 ## Checklist anti-AI slop
 

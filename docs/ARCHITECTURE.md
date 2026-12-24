@@ -2,78 +2,74 @@
 
 ## Stato e principi
 
-- **Presente (#1–#4):** `index.html` (template con segnaposto), `vite.config.ts` (prerender, base, alias, Vitest, limite chunk), `src/main.ts` (font, CSS, import dinamico scena), `src/content/*`, `src/config.ts`, `src/ui/{renderStatic,html,assets}.ts`, `src/styles/*`, `src/scene/*` (route, renderer, qualità, materiali, lifecycle, strada, terreno, entry), `tests/{content,renderStatic,route}.test.ts`.
-- **Previsto (#5+):** scroll, drive, macchinina, landmark/scatter, camera cinematografica, dialoghi, motion, E2E, workflow. Non assumere che esistano prima del prompt che li crea.
-- `src/content` contiene dati, tipi e validazione: non importa Three.js, DOM o config. `src/scene` non possiede contenuti editoriali: legge `stops` da `src/content/journey.ts`.
-- `src/ui` rende HTML statico e aggiunge interazioni progressive. `src/scroll` (#5) tradurrà documento e ancore in avanzamento normalizzato; nessuna coordinata di tappa fuori da `route.ts`.
+- **Presente (#1–#5):** `index.html`, `vite.config.ts`, `src/main.ts`, `src/content/*`, `src/config.ts`, `src/ui/{renderStatic,html,assets,navigation,progress}.ts`, `src/scroll/{ScrollJourney,anchors}.ts`, `src/drive/{DriveSource,ScrollDriveSource}.ts`, `src/scene/*` (route, renderer, qualità, materiali, lifecycle, `cameraRig`, strada, terreno, entry), `src/styles/*`, `tests/{content,renderStatic,route,anchors,drive,cameraRig}.test.ts`.
+- **Previsto (#6+):** macchinina, landmark/scatter, camera cinematografica, dialoghi, motion, E2E, workflow. Non assumere che esistano prima del prompt che li crea.
+- `src/content` contiene dati, tipi e validazione: non importa Three.js, DOM o config. `src/scene` e `src/drive` non possiedono contenuti editoriali: leggono `stops` e la route.
+- `src/scroll/anchors.ts` è puro (niente DOM/Three). `src/ui` rende HTML statico e aggiunge interazioni progressive; `navigation.ts` e `progress.ts` leggono lo snapshot di `ScrollJourney`.
 - `src/styles` è mobile-first: breakpoint desktop `68rem`, card/passaporto compatti da `40rem`. I moduli importati da `vite.config.ts` usano estensioni `.ts` esplicite; `src/content` e `src/ui` restano senza dipendenze DOM.
 
 ## Flussi
 
 ```text
 template index.html (<!--app-head-->, <!--app-html-->) + content
-  -> plugin Vite transformIndexHtml (order: 'pre') -> injectPortfolioHtml
-     -> renderHeadTags + renderStatic(content, { base }) -> dist/index.html completo
-  -> src/main.ts: font Fontsource + tokens/base/layout/components + data-ready
+  -> plugin Vite transformIndexHtml (order: 'pre') -> injectPortfolioHtml -> dist/index.html completo
+
+src/main.ts (subito): font + CSS + ScrollJourney(stops) -> initNavigation + initScrollProgress
   -> dopo il primo paint (doppio rAF + requestIdleCallback): import('./scene/createJourney.ts')
-     -> createJourney() -> buildRoute(stops) -> renderer + luci + road + terrain -> data-scene-state="ready"
+     -> buildRoute(stops) -> scroll.setStopProgress(stop.progress) -> renderer + luci + road + terrain
+     -> ScrollDriveSource + cameraRig + scroll.addFrameListener -> primo frame -> data-scene-state="ready"
      -> WebGL2 assente / contesto perso / import fallito -> resta [data-scene-fallback] (Tavola 01)
 
-content/stops -> buildRoute(stops) -> stop frame (posizione, tangente, right, progress, distanza)
-                                    -> road + terrain (+ #7 scatter/landmark, #8 camera)
-DOM anchors -> ScrollJourney (#5) -> targetU -> ScrollDriveSource (#5) -> DriveFrame -> car (#6) + cameraRig (#8)
+scroll -> drive -> camera (loop RAF unico di ScrollJourney):
+  ancore DOM [data-stop] --(top, scroll-margin-top)--> anchors.ts -> AnchorLayout (scrollY, progress)
+  window.scrollY + AnchorLayout --mapScrollToU / findActiveAnchorIndex--> ScrollSnapshot
+     { scrollY, maxScroll, progress, targetU, activeId, activeIndex }      [nessuno smorzamento]
+        |-- subscribe --> navigation.ts (aria-current, hash, focus) + progress.ts (barra header)
+        |-- targetU ----> ScrollDriveSource.getTargetU() -> DriveFrame -> cameraRig.update() -> render
+        `-- addFrameListener(dt) -> true finché drive o camera non sono assestati (poi il loop si ferma)
 ```
 
-- La lunghezza del documento è data dalle sezioni HTML; il canvas fixed non impone altezze. L'HTML attivo segue lo scroll reale; l'inerzia riguarderà solo il movimento 3D.
+- **UI vs 3D:** menu, focus e barra seguono lo scroll reale; solo il movimento 3D (drive + camera) è smorzato.
+- **Loop RAF unico:** vive in `ScrollJourney`; parte su input/scroll e si ferma a riposo (nessun rAF pendente da fermo). `visibilitychange` cancella il RAF con tab nascosto e riallinea alla ripartenza. Lenis 1.3.32 è integrato con `autoRaf: false` e `raf(time)` nel loop; a fine animazione chiede solo 2 rAF one-shot (`scrollend`).
+- **Lenis:** `smoothWheel: true`, `syncTouch: false`, `smoothKeyboard: false`, `anchors: false` (i click passano da `navigation.ts`), `lerp: 0.09`, `respectReducedMotion: true`. Touch e tastiera restano nativi. Con `prefers-reduced-motion` Lenis non viene creato: scroll e ancore istantanei, drive e camera si agganciano al target; il toggle a runtime crea/disfa Lenis.
+- **Niente `scroll-behavior: smooth` CSS:** lo smooth scroll è solo di Lenis/navigation; refresh, scroll restoration e ancore native restano immediati (senza JS i link `#id` funzionano nativamente).
 - Deep link progetti: `?progetto=<slug>` via History API, senza router (#9).
-- Base pubblica: `VITE_BASE` (env/.env) normalizzato in `vite.config.ts` (`/`, `/repo/`, `./`) e passato sia a Vite sia a `renderStatic`; `resolveAssetUrl(base, path)` risolve media e CV. `src/config.ts` espone `BASE_PATH`, `siteConfig` e `assetUrl()` al codice browser.
+- Base pubblica: `VITE_BASE` normalizzato in `vite.config.ts` (`/`, `/repo/`, `./`) e passato a Vite e `renderStatic`; `resolveAssetUrl(base, path)` risolve media e CV. `src/config.ts` espone `BASE_PATH`, `siteConfig` e `assetUrl()`.
+
+## Scroll, drive e camera follow (#5)
+
+- **`scroll/anchors.ts` (puro):** `createAnchorLayout(measurements, maxScroll)` usa `top − scrollMarginTop`, clampa in `[0, maxScroll]` e rende non decrescenti ancore e progressi; con una sola tappa aggiunge l'ancora terminale `maxScroll → u = 1`. `mapScrollToU` interpola linearmente a tratti tra le ancore (clamp agli estremi, non finiti → 0). `findActiveAnchorIndex`/`activeAnchorId` scelgono l'ultima ancora raggiunta con tolleranza 1 px. `anchorScrollFor`, `computeMaxScroll`.
+- **`scroll/ScrollJourney.ts`:** snapshot dallo scroll reale, notificato solo quando cambia; `setStopProgress(route.stops.progress)` aggiorna la mappatura (prima della scena resta il fallback uniforme, mai usato dalla UI). Ricalcola le ancore su `resize`, `ResizeObserver` (body + sezioni), `document.fonts` (`loadingdone`/`ready`), `load`, `popstate`/`hashchange`. API: `subscribe`, `addFrameListener`, `scrollToAnchor(id)`, `scrollToY(px)`, `refresh`, `dispose`.
+- **`scene/cameraRig.ts`:** follow provvisoria e riutilizzabile. Insegue il campione a `DriveFrame.progress` con vista posteriore/laterale rialzata (parametri #4: overlay 11.2/5.9/3.8, compatto 11.8/5.8/1.5; FOV 38); il lato segue il layout della tappa corrente con smorzamento 5.5/s (snap a init e in reduced motion). `measureSafeFraction(width, rem)` è pura. Shot per tappa e lookahead: #8.
+- **`drive/DriveSource.ts` + `ScrollDriveSource.ts`:** `DriveFrame { position, forward, speed, acceleration, steering, progress }`. Smorzatore critico esatto (ω 3.6/s, `maxDelta` 0.1 s, nessun overshoot, indipendente dal frame rate); aggancio immediato alla creazione (refresh a metà pagina senza salti). `speed` in unità/s (negativa in retromarcia), `acceleration` analitica, `steering` da imbardata normalizzata in [-1, 1]. `isSettled` ferma il loop; `reducedMotion()` aggancia a ogni update; `dispose()` idempotente.
+- **`ui/navigation.ts`:** click delegato sui link `#id` (menu, brand, CTA hero, skip link, footer): `preventDefault`, `scrollToAnchor`, `history.pushState` dell'hash, focus su main/sezione (`tabindex="-1"` temporaneo, `focus({ preventScroll: true })`). `aria-current="location"` segue `snapshot.activeId`; cleanup di listener, attributi e tabindex.
+- **`ui/progress.ts`:** inietta in `[data-site-header]` una barra decorativa `aria-hidden` (`.scroll-progress > .scroll-progress__bar`, `scaleX` senza transizioni) guidata da `snapshot.progress`.
+- **`main.ts`:** avvia `ScrollJourney`, `initNavigation`, `initScrollProgress` subito; la scena resta lazy e riceve `scroll`; `import.meta.hot.dispose` libera scena, UI e scroll engine.
 
 ## Scena 3D: route, lifecycle, budget (#4)
 
-- **Route (`src/scene/route.ts`):** `buildRoute(stops)` è puro, senza DOM. La prima tappa è all'origine; gli hint `route` delle tappe successive descrivono il tratto che vi arriva: `length` = avanzamento orizzontale (default 20), `turn` = variazione di heading in radianti, positiva verso destra/+X (default 0), `rise` = dislivello Y (default 0). Hint non finiti o `length <= 0` cadono sui default. Curva `CatmullRomCurve3` **centripeta** (`arcLengthDivisions = 64 × tratti`); stop frame con `position`, `tangent`, `right` orizzontale (`tangent × up`), `heading`, `progress` ad arco (0..1), `distance`; `seed` = somma dei seed delle tappe.
-- **Campionamento:** prolungamenti rettilinei di 9 u in ingresso e 10 u in uscita; `samples` = campioni curva + estensioni (5 tappe: 273) con `distance` negativa prima della prima tappa e oltre `length` dopo l'ultima. `sampleAt(progress)`, `sampleAtDistance(distance)` (clamp + ricerca binaria + lerp), `getStop(id)`, `bounds`. Con una sola tappa si aggiunge un tratto rettilineo di default.
-- **Strada (`world/road.ts`):** 3 mesh da `route.samples`: superficie larga 4.8 u (lift +0.065), due spalle da 1.15 u (lift +0.05 → 0), tratteggio centrale (1.45 u ogni 3.4 u, lift +0.082). Winding antiorario verso +Y, UV con `v = distanza × 0.22`.
-- **Terreno (`world/terrain.ts`):** griglia XZ con margine 30 u attorno a `bounds`; quota = piano di posa a `yCurva − 0.04` entro corridoio+0.6 u, poi blend di 10 u verso rilievo value-noise deterministico (seed route, hash `Math.imul`); colori per vertice (prato/salvia/profondo/paglia/sabbia vicino strada), `flatShading`.
-- **Renderer e luce (`renderer.ts`, `materials.ts`, `createJourney.ts`):** contesto WebGL2 richiesto sul canvas; `SRGBColorSpace`, `ACESFilmicToneMapping` esposizione 1.0, `PCFShadowMap`; sfondo e nebbia `#dfe8e1` (near/far derivati dallo span), sole `#ffe2ba` intensità 2.3 + `HemisphereLight` 0.92, shadow camera orto calcolata dal bounds. FOV 38, near 0.1, far 420; nessun loop RAF (render su primo frame, resize, restore).
-- **Camera iniziale:** statica sulla tappa hero; il soggetto è nella safe area opposta al pannello (41rem + gutter misurati) su desktop ≥68rem; sotto 68rem inquadratura più alta e centrata. Shot per tappa, lookahead e smorzamento arrivano nel #8.
-- **Qualità iniziale (`quality.ts`):** `low` con Save-Data, deviceMemory ≤2 o core ≤2 (DPR 1.25, niente antialias/ombre, celle 4.0); `medium` con pointer coarse, viewport <68rem, memoria ≤4 o core ≤4 (DPR 1.5, ombre 1024, celle 3.2); altrimenti `high` (DPR 1.75, ombre 2048, celle 2.6). Riduzione adattiva con isteresi: #11.
-- **Lifecycle (`resources.ts`, `createJourney.ts`):** `ResourceScope` registra renderer, geometrie, materiali, listener e ResizeObserver con cleanup LIFO e `dispose()` idempotente; `forceContextLoss` dopo `dispose`. `import.meta.hot.dispose` in `main.ts` e `createJourney.ts` libera tutto prima del reload. `data-scene-state`: `loading` → `ready` (crossfade canvas/Tavola 01, 420ms) oppure `fallback`. `webglcontextlost` → fallback, `webglcontextrestored` → nuovo render; import dinamico fallito → `main.ts` marca fallback e avvisa con `console.warn` senza eccezioni.
-- **Budget misurato (5 tappe):** lunghezza 89.15 u, 273 campioni; high 6.594 triangoli (terreno 4.900 + strada 1.694), 4 draw call, 1 shadow map 2048; medium 4.974 triangoli; low 3.806. Chunk scena lazy ~560 kB min / ~141 kB gzip (Three), main 2.9 kB.
+- **Route (`route.ts`):** `buildRoute(stops)` puro. Prima tappa all'origine; hint `route` delle successive = tratto in arrivo: `length` (default 20), `turn` in radianti (default 0, positivo = destra/+X), `rise` (default 0); hint non validi → default. Catmull-Rom **centripeta** (`arcLengthDivisions = 64 × tratti`); stop frame con `position`, `tangent`, `right`, `heading`, `progress` ad arco, `distance`, `seed` = somma seed. Estensioni 9 u in ingresso e 10 u in uscita; `sampleAt`, `sampleAtDistance` (clamp + ricerca binaria + lerp), `getStop`, `bounds`. Una tappa → tratto rettilineo di default.
+- **Strada (`world/road.ts`):** 3 mesh dai campioni: superficie 4.8 u (lift +0.065), spalle 1.15 u (+0.05 → 0), tratteggio 1.45 u ogni 3.4 u (+0.082); UV `v = distanza × 0.22`. **Terreno (`world/terrain.ts`):** griglia XZ con margine 30 u; piano a `yCurva − 0.04` entro corridoio+0.6 u, blend 10 u verso value-noise deterministico (seed, hash `Math.imul`); colori per vertice, `flatShading`.
+- **Renderer e luce (`renderer.ts`, `materials.ts`, `createJourney.ts`):** WebGL2 sul canvas; `SRGBColorSpace`, `ACESFilmicToneMapping` esposizione 1.0, `PCFShadowMap`; sfondo/nebbia `#dfe8e1`, sole `#ffe2ba` 2.3 + `HemisphereLight` 0.92; FOV 38, near 0.1, far 420; shadow camera orto dal bounds. Render su primo frame, frame del loop, resize e restore; `data-scene-progress` sul host per QA.
+- **Qualità iniziale (`quality.ts`):** `low` (Save-Data, deviceMemory ≤2, core ≤2): DPR 1.25, no antialias/ombre, celle 4.0; `medium` (pointer coarse, viewport <68rem, memoria ≤4, core ≤4): DPR 1.5, ombre 1024, celle 3.2; `high`: DPR 1.75, ombre 2048, celle 2.6. Riduzione adattiva: #11.
+- **Lifecycle (`resources.ts`, `createJourney.ts`):** `ResourceScope` LIFO, `dispose()` idempotente; `forceContextLoss` dopo `dispose`; `import.meta.hot.dispose` in `main.ts` e `createJourney.ts`. `data-scene-state`: `loading` → `ready` (crossfade 420ms) o `fallback`. `webglcontextlost` → fallback (drive aggiornato senza render), `restored` → nuovo render. Import scena fallito → fallback + `console.warn`.
+- **Budget misurato (5 tappe):** route 89.15 u, 273 campioni; high 6.594 triangoli (terreno 4.900 + strada 1.694), 4 draw call, shadow map 2048; medium 4.974; low 3.806. Chunk: main 39.91 kB (12.33 kB gzip, con Lenis), scena lazy 563.17 kB (141.88 kB gzip).
 
 ## Prerender e UI statica (#3)
 
-- `src/ui/html.ts`: `escapeHtml`, `renderAttributes`, `joinClassNames`. `renderStatic.ts`: funzioni pure senza DOM; `renderHeadTags` (title, description, `robots noindex` fino a #13), `renderStatic`, `injectPortfolioHtml` (errore se mancano i segnaposto).
+- `src/ui/html.ts`: `escapeHtml`, `renderAttributes`, `joinClassNames`. `renderStatic.ts`: funzioni pure senza DOM; `renderHeadTags` (`robots noindex` fino a #13), `renderStatic`, `injectPortfolioHtml` (errore se mancano i segnaposto).
 - Semantica: un solo `h1` (hero), `h2` per le altre quattro tappe, `h3`/`h4` per timeline, card, competenze e contatti; ogni `<section>` ha `aria-labelledby`; skip link “Vai al contenuto” è il primo focusabile.
-- Contenuti condizionali: link progetto, email, social e CV compaiono solo se valorizzati; con contatti `null` la tappa finale mostra “Recapiti in arrivo”. `media[0]` diventa `<img>` o `<video preload="none">`; senza media la card usa una tavola SVG per categoria (`src/ui/assets.ts`, insieme a icone, “Tavola 01” e `resolveAssetUrl`).
-- Host scena: `[data-scene-host]` contiene `[data-scene-fallback]` con la Tavola 01 e `<canvas data-scene-canvas>` (opacità 0 finché `data-scene-state` non diventa `ready`). Il canvas è decorativo: l'header, le sezioni e i link funzionano senza WebGL.
-- Responsive: sotto `68rem` header compatto 5.25rem, scena fissa in alto `clamp(18rem, 42svh, 24rem)` con bordo carta; da `68rem` scena fissa sotto header 4.5rem e pannelli alternati `data-layout`. Focus 3px `--color-focus` offset 3px; smooth scroll solo senza `prefers-reduced-motion`.
+- Contenuti condizionali: link progetto, email, social e CV compaiono solo se valorizzati; con contatti `null` la tappa finale mostra “Recapiti in arrivo”. `media[0]` diventa `<img>` o `<video preload="none">`; senza media la card usa una tavola SVG per categoria (`src/ui/assets.ts`).
+- Host scena: `[data-scene-host]` contiene `[data-scene-fallback]` (Tavola 01) e `<canvas data-scene-canvas>`. Il canvas è decorativo: header, sezioni, link e navigazione funzionano senza WebGL. Sotto `68rem` header 5.25rem, scena fissa in alto `clamp(18rem, 42svh, 24rem)` con bordo carta; da `68rem` scena fissa sotto header 4.5rem e pannelli alternati `data-layout`. Focus 3px `--color-focus` offset 3px; `.stop:focus` senza outline (destinazione di focus programmatico).
 
 ## Contratti principali
 
-```ts
-interface DriveFrame {
-  position: THREE.Vector3;
-  forward: THREE.Vector3;
-  speed: number;
-  acceleration: number;
-  steering: number;
-  progress: number;
-}
-interface DriveSource {
-  update(deltaSeconds: number): DriveFrame;
-  dispose(): void;
-}
-interface JourneyRoute {
-  curve: CatmullRomCurve3;
-  length: number;
-  stops: RouteStopFrame[];
-  samples: RouteSample[];
-  sampleAt(u): RouteSample;
-  sampleAtDistance(d): RouteSample;
-}
-interface JourneyHandle {
-  dispose(): void;
-}
+```text
+DriveFrame     { position, forward, speed, acceleration, steering, progress }
+DriveSource    { update(deltaSeconds): DriveFrame; dispose(): void }
+ScrollSnapshot { scrollY, maxScroll, progress, targetU, activeId, activeIndex }
+JourneyRoute   { curve, length, stops, samples, sampleAt(u), sampleAtDistance(d) }
+JourneyHandle  { dispose(): void }
 ```
 
 - V1: sola `ScrollDriveSource` (#5). `FreeDriveSource` è il gancio futuro, fuori perimetro V1.
@@ -83,44 +79,41 @@ interface JourneyHandle {
 
 - `src/content/index.ts` esporta dati, `content`, `validateContent`, `assertContentValid`, `ContentValidationError`; l'asserzione gira all'import e fallisce con l'elenco dei percorsi invalidi.
 - Collezioni: 3 esperienze, 4 progetti, 5 tappe (`hero → about → experience → projects → contact`), 3 gruppi di competenze. `hero` solo in apertura, `contact` solo in chiusura.
-- Slug/ID kebab-case e univoci: `projects[].slug`, `experiences[].id`, `stops[].id`, `profile.skills[].id`. Registry: `JOURNEY_STOP_KINDS`, `JOURNEY_LAYOUTS`, `LANDMARK_KINDS`, `SCENE_ACCENTS`, `PROJECT_CATEGORIES`, `PROJECT_CATEGORY_LABELS`.
-- `scene.seed` intero ≥ 0; `route?` accetta `length?` finito > 0, `turn?`/`rise?` finiti; campi assenti = default di `route.ts`.
-- URL `http(s)` assoluti o `null` per link/social/sito; email valida o `null`; percorsi relativi a `public/` per `media[].src`, `media[].poster`, `cvUrl`. `video` richiede `poster` e `preload: 'none'`; `alt`, testi e liste non vuoti; `year` 2000–2100.
-- Placeholder #2: nessun link inventato; email, social, sito, CV e link progetti restano `null` finché non esistono valori reali.
+- Slug/ID kebab-case e univoci; registry: `JOURNEY_STOP_KINDS`, `JOURNEY_LAYOUTS`, `LANDMARK_KINDS`, `SCENE_ACCENTS`, `PROJECT_CATEGORIES`, `PROJECT_CATEGORY_LABELS`. `scene.seed` intero ≥ 0; `route?` accetta `length?` > 0 finito, `turn?`/`rise?` finiti.
+- URL `http(s)` assoluti o `null` per link/social/sito; email valida o `null`; percorsi relativi a `public/` per `media[].src`, `media[].poster`, `cvUrl`. `video` richiede `poster` e `preload: 'none'`. Placeholder #2: nessun link inventato; email, social, sito, CV e link progetti restano `null`.
 
 ## Mappa file
 
-| Area    | File                                                                                                                                           | Responsabilità                                                   |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| content | `types.ts`, `profile.ts`, `experience.ts`, `projects.ts`, `journey.ts`, `index.ts`                                                             | Tipi, registry, dati, validazione, export unico                  |
-| config  | `src/config.ts`, `vite.config.ts`                                                                                                              | Base URL, prerender, alias, Vitest, limite chunk                 |
-| ui      | `renderStatic.ts`, `html.ts`, `assets.ts` (presenti); `enhance.ts`, `navigation.ts`, `progress.ts`, `projectDialog.ts`, `motion.ts` (previsti) | Prerender statico, SVG, escaping; poi dialoghi e motion          |
-| styles  | `tokens.css`, `base.css`, `layout.css`, `components.css` (presenti); `motion.css` (previsto)                                                   | Design system, layout responsive, crossfade scena                |
-| scene   | `createJourney.ts`, `renderer.ts`, `route.ts`, `quality.ts`, `resources.ts`, `materials.ts`                                                    | Entry dinamico, renderer, curva, tier, lifecycle LIFO, materiali |
-| world   | `world/road.ts`, `world/terrain.ts` (presenti); `createWorld.ts`, `scatter.ts`, `landmarks.ts`, `ambient.ts`, `dust.ts` (#7)                   | Strada con spalle, terreno low-poly; poi landmark e atmosfera    |
-| camera  | `cameraRig.ts` (#8)                                                                                                                            | Shot di tappa, lookahead, smorzamento                            |
-| drive   | `DriveSource.ts`, `ScrollDriveSource.ts` (#5)                                                                                                  | Contratto e inseguimento elastico dello scroll                   |
-| car     | `car/createCar.ts`, `car/animateCar.ts` (#6)                                                                                                   | Low-poly procedurale, ruote, sterzo, rollio, luci                |
-| scroll  | `ScrollJourney.ts`, `anchors.ts` (#5)                                                                                                          | Anchor di sezione, `targetU`, resize/font reflow                 |
-| tests   | `tests/content.test.ts`, `tests/renderStatic.test.ts`, `tests/route.test.ts` (presenti); E2E #12                                               | Unit contenuti, prerender, route; poi scroll/E2E                 |
-| scripts | `scripts/copy-licenses.mjs`, `scripts/capture-og.mjs` (#12–#13)                                                                                | Licenze in build, OG image locale                                |
+| Area    | File                                                                                                                                         | Responsabilità                                                   |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| content | `types.ts`, `profile.ts`, `experience.ts`, `projects.ts`, `journey.ts`, `index.ts`                                                           | Tipi, registry, dati, validazione, export unico                  |
+| config  | `src/config.ts`, `vite.config.ts`                                                                                                            | Base URL, prerender, alias, Vitest, limite chunk                 |
+| ui      | `renderStatic.ts`, `html.ts`, `assets.ts`, `navigation.ts`, `progress.ts` (presenti); `enhance.ts`, `projectDialog.ts`, `motion.ts` (#9–#10) | Prerender, SVG, ancore accessibili, barra avanzamento            |
+| styles  | `tokens.css`, `base.css`, `layout.css`, `components.css`; `motion.css` (#10)                                                                 | Design system, layout responsive, nav attiva, barra, crossfade   |
+| scroll  | `ScrollJourney.ts`, `anchors.ts`                                                                                                             | Misura ancore, mappatura scroll → u, snapshot, Lenis, RAF unico  |
+| drive   | `DriveSource.ts`, `ScrollDriveSource.ts`                                                                                                     | Contratto e inseguimento critico dello scroll                    |
+| scene   | `createJourney.ts`, `route.ts`, `renderer.ts`, `cameraRig.ts`, `quality.ts`, `resources.ts`, `materials.ts`                                  | Entry dinamico, curva, renderer, follow camera, qualità, cleanup |
+| world   | `world/road.ts`, `world/terrain.ts`; `createWorld.ts`, `scatter.ts`, `landmarks.ts`, `ambient.ts`, `dust.ts` (#7)                            | Strada e terreno; poi landmark e atmosfera                       |
+| car     | `car/createCar.ts`, `car/animateCar.ts` (#6)                                                                                                 | Low-poly procedurale, ruote, sterzo, rollio, luci                |
+| tests   | `tests/{content,renderStatic,route,anchors,drive,cameraRig}.test.ts`; E2E #12                                                                | Unit contenuti, prerender, route, ancore, drive, camera          |
+| scripts | `scripts/copy-licenses.mjs`, `scripts/capture-og.mjs` (#12–#13)                                                                              | Licenze in build, OG image locale                                |
 
 ## Scalabilità
 
 - **Nuovo progetto:** aggiungi un oggetto a `projects.ts`; card, tavola di categoria (o media reale) e futuri dialoghi derivano dai dati. **Nuova categoria:** estendi `PROJECT_CATEGORIES`, `PROJECT_CATEGORY_LABELS` e la tavola in `assets.ts`. **Nuova esperienza:** aggiungi un oggetto a `experience.ts`.
-- **Nuova tappa:** inserisci uno `JourneyStop` in `journey.ts` (prima di `contact`) con landmark registrato e hint `route`; HTML, menu, curva, campioni, strada, terreno e (dal #8) camera seguono. Il numero di tappe non è assunto da nessun modulo.
+- **Nuova tappa:** inserisci uno `JourneyStop` in `journey.ts` (prima di `contact`) con landmark registrato e hint `route`; HTML, menu, ancore, curva, campioni, strada, terreno e camera seguono. Il numero di tappe non è assunto da nessun modulo (test 1–12 tappe).
 - **Nuovo `kind`/landmark:** aggiungi dato e registry, poi il ramo in `renderStopBody` e/o il builder dedicato. **CV/media:** file in `public/` + percorso relativo nei dati; `resolveAssetUrl` applica la base.
 
 ## Rendering, performance e resilienza
 
-- Import dinamico di Three dopo il primo paint (doppio rAF + `requestIdleCallback`); WebGL2 assente, contesto perso o import fallito lasciano la Tavola 01 e tutti i contenuti. `prefers-reduced-motion` e `Save-Data` guidano qualità e (dal #5/#10) loop, inerzia e motion.
-- DPR limitato dal tier (1.75 / 1.5 / 1.25); resize via ResizeObserver + `window.resize`, nuova proiezione e nuovo frame. Dal #5: pausa con `document.hidden` e un solo loop RAF; dal #11: riduzione adattiva con isteresi e recupero.
+- Import dinamico di Three dopo il primo paint; WebGL2 assente, contesto perso o import fallito lasciano la Tavola 01, mentre scroll, menu e barra restano attivi. `prefers-reduced-motion` e `Save-Data` guidano qualità, Lenis e inerzia 3D.
+- DPR limitato dal tier (1.75 / 1.5 / 1.25); resize via ResizeObserver + `window.resize`: nuova proiezione, nuovo viewport camera, nuovo frame. Un solo loop RAF in `ScrollJourney`, pausa con `document.hidden`; #11 aggiungerà riduzione adattiva e recupero.
 - `InstancedMesh` per scatter, materiali/geometrie condivisi, una shadow map, nessun post-processing. Budget: ~60 fps desktop integrato, ~30 fps mobile; ≤150k triangoli e ≤100 draw call in alta (oggi 6.594 triangoli e 4 draw call).
-- Cleanup di observer, listener, geometrie, materiali e renderer con `ResourceScope`; `dispose()` idempotente e `import.meta.hot.dispose` per HMR.
+- Cleanup di observer, listener, geometrie, materiali e renderer con `ResourceScope`/cleanup LIFO; `dispose()` idempotente e `import.meta.hot.dispose` per HMR.
 
 ## Test e verifiche
 
 - `npm run typecheck`, `npm run lint`, `npm run lint:css`, `npm run format:check`, `npm run test:run`, `npm run build`.
-- Unit: `tests/content.test.ts` (13 test: dati, link assenti, URL/asset/media/route, fallimenti); `tests/renderStatic.test.ts` (7 test: struttura, dati, link assenti, media/CV/base, escaping, iniezione, segnaposto); `tests/route.test.ts` (10 test: curva centripeta, stop ordinati, valori finiti/unitari, default, hint, 1–12 tappe, estensioni, campionamento, determinismo, hint invalidi).
-- Verifiche #4 (Chrome headless via CDP, preview): 1440×900, 1280×720, 768×1024, 390×844, 360×800 con scena `ready`, canvas a opacità 1, nessun overflow; DPR 2 desktop → 2520×1449 (1.75), DPR 3 mobile → 585×405 (1.5); resize senza reload; context lost/restored; WebGL bloccato e chunk bloccato → fallback con 5 sezioni, 4 card, navigazione e click ancora funzionanti; console senza errori né warning. Dev server + HMR verificati.
+- Unit (53 test): `content` (13), `renderStatic` (7), `route` (10), `anchors` (8: mapping, clamp, ancore non uniformi, monotonia, tappa singola, resize desktop→mobile→viewport), `drive` (9: aggancio iniziale, smorzamento critico, frame rate, clamp/NaN, retromarcia, reduced motion, dispose, integrazione ancore), `cameraRig` (6: safe area, hero, compatto, percorso, cambio lato continuo, input invalidi).
+- Verifiche #5 (Chrome headless CDP, preview): scroll lento/veloce/reverse con menu e barra sincroni allo scroll reale, drive smorzato senza NaN; salto da menu con focus e hash; refresh a metà pagina (con hash e scroll restoration) istantaneo e coerente; resize 1440×900 → 1100×760 → 390×844 → 1440×900 con ancore ricalcolate e contatto a `u = 1`; touch nativo mobile (nessun `lenis.touch`) fino a contatti; reduced motion senza classe `lenis`, salti istantanei; pausa con tab nascosto; fallback WebGL con navigazione attiva; HMR dev. Console senza errori né warning; loop RAF pendente 0 da fermo (solo one-shot Lenis a fine animazione).
 - Non dichiarare metriche non misurate; registrarle in `docs/STATUS.md` in modo sintetico.
