@@ -1,13 +1,13 @@
 # Stato
 
-Fase attuale: **#1 Bootstrap completato**.
-Prossimo prompt: **#2 Modello dati tipizzato e placeholder realistici**.
+Fase attuale: **#2 Modello dati tipizzato e placeholder realistici completato**.
+Prossimo prompt: **#3 Prerender HTML e design system editoriale responsive**.
 URL produzione: non configurato.
 
 ## Roadmap
 
 - [x] #1 Bootstrap, tooling, Git e documentazione
-- [ ] #2 Modello dati tipizzato e placeholder realistici
+- [x] #2 Modello dati tipizzato e placeholder realistici
 - [ ] #3 Prerender HTML e design system editoriale responsive
 - [ ] #4 Fondazioni Three.js, route data-driven e fallback WebGL
 - [ ] #5 Scroll engine, ancore e sincronizzazione del percorso
@@ -29,11 +29,14 @@ URL produzione: non configurato.
 - Styling: CSS custom properties + WAAPI, nessun framework CSS o libreria motion aggiuntiva.
 - Hosting previsto: GitHub Pages con GitHub Actions; base path gestito da `VITE_BASE`.
 - Font self-hosted via Fontsource: Fraunces Variable e Manrope Variable (OFL-1.1).
+- Contenuti in `src/content/` con tipi, registry, dati e validazione runtime; `src/config.ts` centralizza base URL e `assetUrl`.
+- Placeholder #2: 5 tappe, 4 progetti, 3 esperienze, 3 gruppi di competenze; email, social, sito, CV e link progetti = `null` (nessun URL finto).
 
 ## Gotcha attivi
 
 - La pagina di bootstrap ha `meta robots noindex`: va rimossa in #13 quando i contenuti sono reali.
 - `stylelint` gira solo su `src/**/*.css`; i file `.mjs` di config sono lintati da ESLint.
+- `tsconfig.json` include solo `src/`: `tests/` viene eseguito da Vitest ma non passa da `tsc`/ESLint.
 - Il remoto GitHub non è ancora collegato: i push vanno eseguiti solo dopo `origin` + auth.
 - `package-lock.json` è versionato; non eseguire `npm audit fix --force` o upgrade major non pianificati.
 - Con npm 12 `npm run dev -- --host ...` viene letto come flag npm: per opzioni Vite usare `npx vite --host ...`.
@@ -41,5 +44,6 @@ URL produzione: non configurato.
 ## Ultima verifica
 
 - Data: 2026-12-24. Node `v22.23.5`, npm `12.2.3`, Git `2.56.1`; `gh` autenticato (`grilloandrea`), remoto non ancora creato.
-- Esito #1: typecheck, lint, lint:css, format:check, test:run (2/2) e build OK; seconda build: 0 file sorgente modificati.
-- Dev: HTTP 200, font Fraunces/Manrope caricati, console pulita; viewport 1440×900, 390×844 e 360×800 senza overflow.
+- Esito #2: typecheck, lint, lint:css, format:check, test:run (15/15: 2 bootstrap + 13 contenuti) e build OK.
+- Test negativi: bocciati slug/ID duplicati, hero/contact fuori posto, URL/email/CV non validi, categorie/landmark/accenti/layout/route invalidi, media non conformi e testi vuoti.
+- Prossimo #3: `renderStatic` + plugin `transformIndexHtml` e stili editoriali responsive; ancora nessun Three.js.

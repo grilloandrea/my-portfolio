@@ -1,92 +1,92 @@
 # Contenuti
 
-Tutti i testi e i dati vivono in `src/content/` (creato nel Prompt #2). La UI e la scena leggono gli stessi dati: non duplicare testi in HTML, CSS o Three.js. Lingua UI e placeholder: italiano.
+Tutti i testi e i dati vivono in `src/content/`. La UI e la scena leggono gli stessi dati: non duplicare testi in HTML, CSS o Three.js. Lingua UI e placeholder: italiano.
 
-## File dati (previsti)
+## File dati
 
-| File            | Contenuto                                                                                   |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| `types.ts`      | Interfacce e unioni (`Project`, `Experience`, `JourneyStop`, `Profile`, `Media`, categorie) |
-| `profile.ts`    | Nome, ruolo, bio, competenze, contatti, social, `siteUrl`, `cvUrl`                          |
-| `experience.ts` | Esperienze lavorative in ordine cronologico inverso                                         |
-| `projects.ts`   | Progetti personali, con media e link opzionali                                              |
-| `journey.ts`    | Le 5 tappe del sentiero: hero, about, experience, projects, contact                         |
-| `index.ts`      | Export unico + validazione (`assertContentValid`)                                           |
+| File            | Contenuto                                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`      | Interfacce, unioni e registry (`PROJECT_CATEGORIES`, `PROJECT_CATEGORY_LABELS`, kind, layout, landmark, accenti, media) |
+| `profile.ts`    | Nome, ruolo, bio, competenze raggruppate, contatti, social, `siteUrl`, `cvUrl`                                          |
+| `experience.ts` | 3 esperienze in ordine cronologico inverso                                                                              |
+| `projects.ts`   | 4 progetti personali, con media e link opzionali                                                                        |
+| `journey.ts`    | 5 tappe del sentiero: hero, about, experience, projects, contact                                                        |
+| `index.ts`      | Export unico, `content`, `validateContent`, `assertContentValid`, `ContentValidationError`                              |
 
-Placeholder iniziali: identità fittizia **Andrea Rossi**, ruolo “Front-end developer e progettista di interfacce”, 3 esperienze, 4 progetti, 5 tappe. Nessun link finto: `null` se assente.
+Placeholder iniziali: identità fittizia **Andrea Rossi**, ruolo “Front-end developer e progettista di interfacce”, 3 esperienze, 4 progetti, 5 tappe, 3 gruppi di competenze. Nessun link inventato: email, social, sito, CV e link dei progetti sono `null`.
 
 ## Esempi minimi
 
+Lo schema completo e i vincoli stanno in `src/content/types.ts` e `src/content/index.ts`; qui bastano esempi da copiare.
+
 ```ts
-// projects.ts
-export const projects = [
-  {
-    slug: 'taccuino-di-viaggio',
-    title: 'Taccuino di viaggio',
-    category: 'web-app',
-    year: 2026,
-    summary: 'Diario geografico offline-first per itinerari a tappe.',
-    problem: 'Le note erano sparse tra mappe, foto e appunti.',
-    solution: 'Una PWA leggera con tappe, mappe statiche e export.',
-    stack: ['TypeScript', 'Vite', 'IndexedDB'],
-    links: { live: null, github: null },
-    featured: true,
-  },
-] as const;
+// projects.ts — campi obbligatori, link opzionali
+{
+  slug: 'taccuino-di-viaggio',
+  title: 'Taccuino di viaggio',
+  category: 'web-app',
+  year: 2026,
+  summary: 'Diario geografico offline-first per itinerari a tappe.',
+  problem: 'Le note erano sparse tra mappe, foto e appunti.',
+  solution: 'Una PWA leggera con tappe, mappe statiche e export.',
+  stack: ['TypeScript', 'Vite', 'IndexedDB'],
+  links: { live: null, github: null },
+  featured: true,
+}
 ```
 
 ```ts
 // experience.ts
-export const experiences = [
-  {
-    id: 'studio-2024',
-    role: 'Front-end Developer',
-    company: 'Studio Quercia',
-    period: '2024 — oggi',
-    location: 'Bologna · Ibrido',
-    summary: 'Interfacce accessibili per servizi pubblici e editoriali.',
-    highlights: ['Design system condiviso', 'Performance e accessibilità'],
-    stack: ['TypeScript', 'React', 'Figma'],
-  },
-] as const;
+{
+  id: 'studio-quercia-2024',
+  role: 'Front-end Developer',
+  company: 'Studio Quercia',
+  period: '2024 — oggi',
+  location: 'Bologna · Ibrido',
+  summary: 'Interfacce accessibili per servizi pubblici e editoriali.',
+  highlights: ['Design system condiviso', 'Performance e accessibilità'],
+  stack: ['TypeScript', 'React', 'Figma'],
+}
 ```
 
 ```ts
-// journey.ts (campi essenziali di uno stop)
+// journey.ts — campi essenziali di uno stop
 {
   id: 'progetti',
   kind: 'projects',
   navLabel: 'Progetti',
   eyebrow: '03 · Lavori scelti',
   title: 'Cose costruite, problemi risolti',
-  intro: 'Una selezione di web app, strumenti e esperimenti.',
+  intro: 'Una selezione di progetti personali raccontata con parole concrete.',
   layout: 'right',
   scene: { landmark: 'pavilion', accent: 'terracotta', seed: 41 },
   route: { length: 26, turn: 1.2, rise: -0.4 },
 }
 ```
 
-`route` è opzionale: se manca, la curva usa default deterministici. `layout` è `left` o `right` su desktop.
+`route` è opzionale: se manca, la curva usa default deterministici; anche `length`, `turn` e `rise` sono opzionali. `layout` è `left` o `right` su desktop.
 
 ## Regole di sostituzione
 
-- **Progetto:** aggiungi un oggetto a `projects.ts`. `slug` univoco in kebab-case; `category` tra `web-app | app | tool | experiment`; `links.live`/`links.github` possono essere `null`.
-- **Categoria nuova:** estendi l'unione in `types.ts` e aggiungi la label italiana nella mappa centrale; i filtri si generano dai dati.
-- **Esperienza:** aggiungi un oggetto a `experience.ts`; `id` univoco; date come stringa leggibile italiana.
-- **Tappa:** inserisci uno stop prima di `contact` con landmark già registrato (`gate`, `studio`, `depot`, `pavilion`, `lookout`); menu, curva e piazzole seguono.
-- **Profilo/link:** modifica `profile.ts`. Email e social reali solo se forniti; `cvUrl` resta `null` finché il PDF non esiste.
-- **CV:** copia il PDF in `public/cv/cv.pdf` e imposta `cvUrl: 'cv/cv.pdf'`. Il percorso passa dall'helper base URL.
+- **Progetto:** aggiungi un oggetto a `projects.ts`. `slug` univoco in kebab-case; `category` tra `web-app | app | tool | experiment`; `links.live`/`links.github` = URL `http(s)` oppure `null`.
+- **Media:** `media?` è una lista non vuota; prima voce = anteprima card. `image` = `{ type: 'image', src, alt, width, height }`; `video` aggiunge `poster` e `preload: 'none'`.
+- **Categoria nuova:** estendi `PROJECT_CATEGORIES` e `PROJECT_CATEGORY_LABELS` in `types.ts`; i filtri si generano dai dati.
+- **Esperienza:** aggiungi un oggetto a `experience.ts`; `id` univoco in kebab-case; date come stringa leggibile italiana; `highlights` e `stack` non vuoti.
+- **Tappa:** inserisci uno stop prima di `contact`, con landmark tra `gate`, `studio`, `depot`, `pavilion`, `lookout` e `kind`/`layout`/`accent` validi. `hero` resta primo, `contact` ultimo.
+- **Profilo/link:** modifica `profile.ts`. Email, social e `siteUrl` restano `null` finché non sono reali; `socials` e `siteUrl` accettano solo URL `http(s)`, l'email deve essere valida.
+- **CV:** copia il PDF in `public/cv/cv.pdf` e imposta `cvUrl: 'cv/cv.pdf'`; se `null`, il pulsante non appare. Percorsi asset sempre relativi a `public/`, senza slash iniziale, schema o `..`.
+- **Validazione:** `assertContentValid(content)` gira all'import di `src/content/index.ts`; `npm run test:run` deve restare verde. Aggiungi test per i nuovi casi limite.
 
 ## Media
 
-- Percorso pubblico: `public/media/projects/<slug>-<variante>.webp|avif`; URL nei dati senza slash iniziale (es. `media/projects/x.webp`).
-- Specifica sempre `alt`, `width`, `height`; prima immagine = anteprima card. Preferisci WebP/AVIF ≤150 KiB, dimensioni reali.
-- Video solo se utile: `type: 'video'`, `poster`, `preload="none"`, avvio esplicito, nessun autoplay.
+- Percorso pubblico: `public/media/projects/<slug>-<variante>.webp|avif`; URL nei dati senza slash iniziale (es. `media/projects/taccuino-di-viaggio-01.webp`). Percorsi assoluti, con schema o `..` bloccano la validazione.
+- Specifica sempre `alt` non vuoto, `width` e `height` interi positivi. Preferisci WebP/AVIF ≤150 KiB, dimensioni reali.
+- Video solo se utile: `type: 'video'`, `poster` relativo, `preload: 'none'`, avvio esplicito, nessun autoplay.
 - Placeholder: SVG editoriali originali e locali, non screenshot finti di prodotti.
 
 ## SEO e pubblicazione
 
-- `siteUrl` in `profile.ts` o `config.ts`: aggiornato all'URL GitHub Pages reale in #14; canonical e sitemap solo se valorizzato.
+- `siteUrl` in `profile.ts` è l'unica fonte per canonical e sitemap: aggiornalo all'URL GitHub Pages reale in #14. `src/config.ts` gestisce `BASE_PATH` e `assetUrl`.
 - `meta robots noindex` resta finché ci sono placeholder; va rimosso in #13.
 - Prima della release cerca `example.com`, “Andrea Rossi”, `TODO` e URL placeholder: ogni residuo va approvato esplicitamente.
 
