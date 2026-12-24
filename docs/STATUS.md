@@ -2,7 +2,7 @@
 
 Fase attuale: **#4 Fondazioni Three.js, route data-driven e fallback WebGL completato**.
 Prossimo prompt: **#5 Scroll engine, ancore e sincronizzazione del percorso**.
-URL produzione: non configurato.
+Repo: `https://github.com/grilloandrea/my-portfolio` (pubblico, `main` tracciato). URL produzione: non configurato.
 
 ## Roadmap
 
@@ -38,7 +38,6 @@ URL produzione: non configurato.
 - `meta robots noindex` resta in `dist/index.html` fino a #13.
 - `stylelint` gira solo su `src/**/*.css`; `tsconfig.json` include solo `src/` (`tests/` passa da Vitest, non da `tsc`/ESLint).
 - I moduli importati da `vite.config.ts` usano import relativi con `.ts` esplicito (config loader nativo di Vite).
-- Il remoto GitHub non è ancora collegato: i push vanno eseguiti solo dopo `origin` + auth.
 - `package-lock.json` è versionato; non eseguire `npm audit fix --force` o upgrade major non pianificati.
 - Con npm 12 `npm run dev -- --host ...` viene letto come flag npm: usare `npx vite --host ...`.
 - Three 0.188 ha rimosso `PCFSoftShadowMap`: usare `PCFShadowMap` per evitare warning in console.
@@ -49,7 +48,7 @@ URL produzione: non configurato.
 
 ## Ultima verifica
 
-- Data: 2026-12-24. Node `v22.23.5`, npm `12.2.3`, Git `2.56.1`; `gh` autenticato (`grilloandrea`), remoto non ancora creato.
+- Data: 2026-12-24. Node `v22.23.5`, npm `12.2.3`, Git `2.56.1`; `gh` autenticato (`grilloandrea`), remoto `origin` collegato e `main` pushato (`f44a69e`).
 - Esito #4: typecheck, lint, lint:css, format:check, test:run (30/30: 13 contenuti + 7 prerender + 10 route) e build OK. Chunk: HTML 62.30 kB (14.13 kB gzip), CSS 33.89 kB (9.46 kB gzip), main JS 2.92 kB (1.39 kB gzip), scena lazy 559.90 kB (141.14 kB gzip).
 - Chrome headless via CDP su preview, viewport 1440×900, 1280×720, 768×1024, 390×844, 360×800: scena `ready`, canvas opacità 1, Tavola 01 opacità 0, nessun overflow, 0 errori/warning/eccezioni.
 - DPR: 1440×900 @2x → buffer 2520×1449 (cap 1.75); 390×844 @3x → buffer 585×405 (cap 1.5). Resize 1440×900 → 1100×760 → 390×844 → 1280×720 senza reload: canvas e stato aggiornati.
