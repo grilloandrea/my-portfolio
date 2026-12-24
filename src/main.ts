@@ -4,5 +4,57 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
 import './styles/components.css';
+import type { JourneyHandle } from './scene/createJourney.ts';
 
 document.documentElement.dataset.ready = 'true';
+
+let journey: JourneyHandle | null = null;
+let disposed = false;
+
+function markSceneFallback(): void {
+  const host = document.querySelector<HTMLElement>('[data-scene-host]');
+  if (host) {
+    host.dataset.sceneState = 'fallback';
+  }
+}
+
+/** Esegue il task dopo il primo paint (doppio rAF) e in un momento di idle. */
+function afterFirstPaint(task: () => void): void {
+  const schedule = (): void => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => task(), { timeout: 900 });
+    } else {
+      window.setTimeout(task, 80);
+    }
+  };
+
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(schedule);
+  });
+}
+
+afterFirstPaint(() => {
+  if (disposed) {
+    return;
+  }
+  // Three.js e la scena vivono in uno chunk separato, caricato solo ora.
+  import('./scene/createJourney.ts')
+    .then(({ createJourney }) => {
+      if (disposed) {
+        return;
+      }
+      journey = createJourney();
+    })
+    .catch((error: unknown) => {
+      markSceneFallback();
+      console.warn('[scena] Avvio 3D non riuscito: resta visibile la tavola statica.', error);
+    });
+});
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    disposed = true;
+    journey?.dispose();
+    journey = null;
+  });
+}

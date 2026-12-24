@@ -39,6 +39,10 @@ export default defineConfig(({ mode }) => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
+    build: {
+      // Three.js vive in uno chunk separato caricato dopo il primo paint (~560 kB min, ~141 kB gzip).
+      chunkSizeWarningLimit: 650,
+    },
     test: {
       environment: 'node',
       include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],

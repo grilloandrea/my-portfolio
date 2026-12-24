@@ -34,7 +34,7 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 - Label maiuscole 0.63–0.75rem, tracking 0.09–0.13em, con parsimonia. Drop cap Fraunces solo sul primo paragrafo di “Chi sono”.
 - Font self-hosted via Fontsource, `font-display: swap`; una sola `h1`, gerarchia h1 → h2 → h3 → h4.
 
-## UI editoriale (implementata in #3)
+## UI editoriale (implementata in #3, crossfade scena in #4)
 
 - Carta e inchiostro, pannelli solidi, linee sottili, ombre morbide; niente vetro, blur o glow. Testo sempre selezionabile.
 - **Desktop ≥68rem:** scena fissa a viewport sotto header solido da 4.5rem; pannelli carta alternati `data-layout="left|right"`, larghezza 41rem (47rem per Progetti), bordo, raggio 1.65rem, barra accento in alto. Safe area opposta libera per la scena.
@@ -46,12 +46,11 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 
 ## Scena 3D
 
-- **#3:** host canvas (`data-scene-host`, canvas vuoto opacità 0) con illustrazione SVG statica provvisoria “Tavola 01” (colline, strada, cinque landmark, auto terracotta, rosa dei venti). Three.js non è ancora importato.
-- Luce direzionale calda + hemisphere cielo/carta, ACES, output sRGB, nebbia chiara discreta; ombre morbide.
-- Materiali opachi/satinati, roughness calibrata; nessun bloom, SSAO o post-processing.
-- Tappe: 1) arco/ingresso e cipressi; 2) studio/officina; 3) deposito con targhe temporali; 4) padiglione/serra progetti; 5) belvedere e cassetta postale.
-- Terreno con rumore deterministico leggero, appiattito vicino alla strada; scatter seeded (alberi, rocce, erba) con `InstancedMesh`.
-- Nuvole e movimento ambientale lento e minimo; nessun testo principale in texture 3D.
+- **Stato #4:** scena statica WebGL2 con 4 draw call: strada in tre mesh (superficie crema `#efe1c9`, spalle in terra `#b9a382`, tratteggio `#927f63`), terreno low-poly a facce piatte. La Tavola 01 resta il fallback (anche con WebGL bloccato o contesto perso) e sfuma in 420ms al primo frame riuscito; nessun landmark, scatter o auto ancora.
+- **Cielo e luce:** sfondo e nebbia `#dfe8e1` (`--color-sky-soft`), sole direzionale caldo `#ffe2ba` intensità 2.3 da sinistra-retro, hemisphere cielo `#d9e7e2` / terra `#cbb28c` intensità 0.92; ACES Filmic esposizione 1.0, output sRGB; ombre PCF (mappa 2048 high / 1024 medium, assenti in low), shadow camera orto derivata dal bounds.
+- **Materiali:** `MeshStandardMaterial` opachi/satinati (roughness 0.82–1.0, metalness 0), nessun bloom, SSAO o post-processing. Terreno con colori per vertice (prato `#a9bc90`, salvia `#7d997a`, profondo `#63826c`, paglia `#d8c08a`, sabbia `#d2bb95` vicino alla strada) e `flatShading`; strada liscia con spalle e segnaletica piatte.
+- **Camera #4:** FOV 38 fisso, near 0.1, far 420; inquadratura statica sulla tappa hero, dietro e di lato, con il soggetto nella metà opposta al pannello su desktop (≥68rem) e vista più alta e centrata nella finestra scena su mobile. Nessuno shot per tappa né scroll: #8.
+- **Previsto (#6–#7):** tappe 1) arco/ingresso e cipressi; 2) studio/officina; 3) deposito con targhe temporali; 4) padiglione/serra progetti; 5) belvedere e cassetta postale. Rilievo più ricco, scatter seeded (alberi, rocce, erba) con `InstancedMesh`, nuvole e movimento ambientale minimo; nessun testo principale in texture 3D.
 
 ## Macchinina
 
@@ -62,7 +61,7 @@ Deve risultare solare, editoriale e riconoscibile; la macchinina è il filo cond
 
 ## Camera e movimento
 
-- FOV stabile 35–42°; durante il moto vista posteriore/laterale rialzata con lookahead.
+- FOV fisso 38° (fissato nel #4); dal #8 durante il moto vista posteriore/laterale rialzata con lookahead.
 - Shot di tappa derivati da `layout`: macchina/landmark nella metà opposta al testo; mobile con vista più alta.
 - Smorzamento indipendente dal frame rate; niente shake, zoom o FOV animato.
 - UI: hover −2px + ombra lieve; reveal future opacità + ≤24px, una volta, stagger breve; easing `cubic-bezier(.22,1,.36,1)`, 320–450ms.

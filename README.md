@@ -2,7 +2,7 @@
 
 Portfolio personale con un diorama 3D low-poly guidato dallo scroll: una piccola auto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti). I testi restano HTML accessibile e leggibile anche senza WebGL.
 
-**Stato:** #3 completato — contenuti tipizzati, layout editoriale prerenderizzato e design system responsive; la scena 3D arriva dal #4.
+**Stato:** #4 completato — contenuti tipizzati, layout editoriale prerenderizzato e scena 3D statica su percorso data-driven con fallback WebGL; scroll, auto, landmark e camera cinematografica arrivano dal #5.
 
 ## Requisiti
 
@@ -38,17 +38,18 @@ Apri l'URL stampato da Vite (di solito `http://localhost:5173`).
 ```text
 AGENTS.md              entrypoint e regole per agenti
 docs/                  architettura, arte, contenuti, stato
-src/main.ts            entry client: font Fontsource e stili globali
+src/main.ts            entry client: font, stili, import dinamico scena
 src/content/           dati tipizzati, validazione, placeholder
 src/ui/                renderStatic, escaping HTML, asset SVG
 src/styles/            token, base, layout responsive, componenti
+src/scene/             route, renderer, qualità, materiali, strada, terreno
 src/config.ts          base URL, assetUrl, costanti sito
 index.html             template con segnaposto per il prerender
 vite.config.ts         alias "@", plugin prerender, config Vitest
-tests/                 unit contenuti e prerender
+tests/                 unit contenuti, prerender e route
 ```
 
-La struttura completa prevista (scroll, scena 3D, camera, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+La struttura completa prevista (scroll, macchinina, landmark, camera, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Documentazione
 
