@@ -37,10 +37,12 @@ export function createMaterials(scope: ResourceScope): SceneMaterials {
     }),
   );
 
+  // Superficie e spalle leggono le tinte per vertice (variazione tattile senza texture).
   const road = scope.add(
     new THREE.MeshStandardMaterial({
       name: 'road',
-      color: SCENE_COLORS.road,
+      color: 0xffffff,
+      vertexColors: true,
       roughness: 0.88,
       metalness: 0,
     }),
@@ -49,7 +51,8 @@ export function createMaterials(scope: ResourceScope): SceneMaterials {
   const shoulder = scope.add(
     new THREE.MeshStandardMaterial({
       name: 'shoulder',
-      color: SCENE_COLORS.shoulder,
+      color: 0xffffff,
+      vertexColors: true,
       roughness: 1,
       metalness: 0,
       flatShading: true,

@@ -5,10 +5,14 @@ import type { ResourceScope } from '../resources.ts';
 import type { JourneyRoute, RouteSample } from '../route.ts';
 import { ROAD_BED_DROP, ROAD_CORRIDOR_HALF_WIDTH } from './road.ts';
 
-const TERRAIN_MARGIN = 30;
-const TERRAIN_BLEND_START = ROAD_CORRIDOR_HALF_WIDTH + 0.6;
-const TERRAIN_BLEND_RADIUS = 10;
-const TERRAIN_MIN_SEGMENTS = 8;
+export const TERRAIN = {
+  /** Margine del piano oltre i bounds del percorso. */
+  margin: 30,
+  /** Inizio del raccordo dal piano di posa della strada al rilievo. */
+  blendStart: ROAD_CORRIDOR_HALF_WIDTH + 0.6,
+  blendRadius: 10,
+  minSegments: 8,
+} as const;
 
 const COLOR_MEADOW = new THREE.Color(0xa9bc90);
 const COLOR_SAGE = new THREE.Color(0x7d997a);
@@ -16,7 +20,40 @@ const COLOR_DEEP = new THREE.Color(0x63826c);
 const COLOR_STRAW = new THREE.Color(0xd8c08a);
 const COLOR_SAND = new THREE.Color(0xd2bb95);
 
-interface NearestRoad {
+/** Piazzola livellata accanto a una tappa: il terreno tiene `y` dentro `radius`, poi raccorda. */
+export interface TerrainPad {
+  readonly id: string;
+  readonly x: number;
+  readonly z: number;
+  /** Quota del piano di posa della piazzola (stessa convenzione del piano stradale). */
+  readonly y: number;
+  /** Raggio completamente piatto. */
+  readonly radius: number;
+  /** Larghezza del raccordo verso il rilievo circostante. */
+  readonly feather: number;
+}
+
+export interface TerrainExtent {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly width: number;
+  readonly depth: number;
+}
+
+export interface TerrainSurface {
+  readonly mesh: THREE.Mesh;
+  readonly pads: readonly TerrainPad[];
+  readonly extent: TerrainExtent;
+  /** Quota della mesh renderizzata (interpolazione triangolare della griglia) in un punto XZ. */
+  heightAt(x: number, z: number): number;
+  /** Distanza orizzontale dal nastro stradale (polilinea dei campioni). */
+  roadDistanceAt(x: number, z: number): number;
+}
+
+/** Punto più vicino del nastro stradale (in pianta) con quota interpolata. */
+export interface NearestRoad {
   readonly distance: number;
   readonly y: number;
 }
@@ -24,6 +61,17 @@ interface NearestRoad {
 interface TerrainSample {
   readonly height: number;
   readonly roadDistance: number;
+}
+
+interface Grid {
+  readonly minX: number;
+  readonly minZ: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly cellsX: number;
+  readonly cellsZ: number;
+  readonly columns: number;
+  readonly heights: Float32Array;
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
@@ -43,7 +91,7 @@ function hash2(ix: number, iz: number, seed: number): number {
 }
 
 /** Value noise bilineare liscio in [-1, 1]. */
-function valueNoise(x: number, z: number, seed: number): number {
+export function valueNoise(x: number, z: number, seed: number): number {
   const ix = Math.floor(x);
   const iz = Math.floor(z);
   const fx = x - ix;
@@ -59,8 +107,12 @@ function valueNoise(x: number, z: number, seed: number): number {
   return (top + (bottom - top) * sz) * 2 - 1;
 }
 
-/** Punto più vicino del nastro stradale (in pianta) con quota interpolata. */
-function nearestRoadSample(samples: readonly RouteSample[], x: number, z: number): NearestRoad {
+/** Punto più vicino della polilinea stradale (in pianta) con quota interpolata. */
+export function nearestRoadPoint(
+  samples: readonly RouteSample[],
+  x: number,
+  z: number,
+): NearestRoad {
   let bestDistanceSq = Number.POSITIVE_INFINITY;
   let bestY = 0;
 
@@ -91,32 +143,68 @@ function nearestRoadSample(samples: readonly RouteSample[], x: number, z: number
   return { distance: Math.sqrt(bestDistanceSq), y: bestY };
 }
 
+/** Distanza orizzontale di un punto XZ dal percorso. */
+export function distanceToRoute(route: JourneyRoute, x: number, z: number): number {
+  return nearestRoadPoint(route.samples, x, z).distance;
+}
+
 /**
- * Quota del terreno: piano di posa sotto la strada vicino al nastro,
- * poi rilievo collinare deterministico che sfuma con la distanza.
+ * Quota analitica del terreno: piano di posa sotto la strada vicino al nastro,
+ * rilievo collinare deterministico che sfuma con la distanza e piazzole livellate.
  */
 function sampleTerrain(
   x: number,
   z: number,
   samples: readonly RouteSample[],
   seed: number,
+  pads: readonly TerrainPad[],
 ): TerrainSample {
-  const nearest = nearestRoadSample(samples, x, z);
+  const nearest = nearestRoadPoint(samples, x, z);
   const flat = nearest.y - ROAD_BED_DROP;
   const blend = smoothstep(
-    TERRAIN_BLEND_START,
-    TERRAIN_BLEND_START + TERRAIN_BLEND_RADIUS,
+    TERRAIN.blendStart,
+    TERRAIN.blendStart + TERRAIN.blendRadius,
     nearest.distance,
   );
 
-  if (blend <= 0) {
-    return { height: flat, roadDistance: nearest.distance };
+  let height = flat;
+  if (blend > 0) {
+    const broad = valueNoise(x * 0.042, z * 0.042, seed);
+    const ridge = valueNoise(x * 0.021 - 31.4, z * 0.021 + 12.7, seed + 211);
+    const detail = valueNoise(x * 0.13 + 17.3, z * 0.13 - 9.1, seed + 97);
+    const relief = Math.max(-0.9, broad * 2.3 + ridge * 1.35 + detail * 0.55 + 0.28);
+    height = flat + blend * relief;
   }
 
-  const broad = valueNoise(x * 0.042, z * 0.042, seed);
-  const detail = valueNoise(x * 0.13 + 17.3, z * 0.13 - 9.1, seed + 97);
-  const relief = Math.max(-0.75, broad * 2.45 + detail * 0.5 + 0.3);
-  return { height: flat + blend * relief, roadDistance: nearest.distance };
+  // Il piano di posa della strada vince sempre vicino all'asfalto; le piazzole
+  // livellano il terreno oltre la spalla e si raccordano al rilievo.
+  const padRoadGate = smoothstep(
+    ROAD_CORRIDOR_HALF_WIDTH + 0.1,
+    ROAD_CORRIDOR_HALF_WIDTH + 1.1,
+    nearest.distance,
+  );
+  if (padRoadGate > 0) {
+    for (const pad of pads) {
+      const reach = pad.radius + pad.feather;
+      const distance = Math.hypot(x - pad.x, z - pad.z);
+      if (distance < reach) {
+        const hold = (1 - smoothstep(pad.radius, reach, distance)) * padRoadGate;
+        height += (pad.y - height) * hold;
+      }
+    }
+  }
+
+  return { height, roadDistance: nearest.distance };
+}
+
+/** Quota analitica del terreno (senza mesh), utile per test e verifiche. */
+export function sampleTerrainHeight(
+  route: JourneyRoute,
+  x: number,
+  z: number,
+  pads: readonly TerrainPad[] = [],
+): number {
+  return sampleTerrain(x, z, route.samples, route.seed, pads).height;
 }
 
 function terrainColor(
@@ -124,6 +212,7 @@ function terrainColor(
   z: number,
   roadDistance: number,
   seed: number,
+  pads: readonly TerrainPad[],
   target: THREE.Color,
 ): THREE.Color {
   const n = valueNoise(x * 0.055 + 31.7, z * 0.055 - 13.4, seed + 7) * 0.5 + 0.5;
@@ -134,34 +223,72 @@ function terrainColor(
   target.lerp(COLOR_DEEP, smoothstep(0.62, 0.9, deep) * 0.38);
   target.lerp(COLOR_STRAW, smoothstep(0.55, 0.92, m) * 0.7);
 
-  const edge = 1 - smoothstep(TERRAIN_BLEND_START, TERRAIN_BLEND_START + 6.5, roadDistance);
+  const edge = 1 - smoothstep(TERRAIN.blendStart, TERRAIN.blendStart + 6.5, roadDistance);
   target.lerp(COLOR_SAND, edge * 0.85);
+
+  for (const pad of pads) {
+    const distance = Math.hypot(x - pad.x, z - pad.z);
+    const worn = 1 - smoothstep(pad.radius * 0.9, pad.radius + pad.feather * 0.7, distance);
+    if (worn > 0) {
+      target.lerp(COLOR_SAND, worn * 0.6);
+    }
+  }
   return target;
 }
 
-/** Prima superficie di terreno low-poly: griglia XZ con colori per vertice e facce piatte. */
+/** Interpolazione triangolare coerente con il winding della griglia (NW-SW-SE / NW-SE-NE). */
+function sampleGridHeight(grid: Grid, x: number, z: number): number {
+  const { minX, minZ, width, depth, cellsX, cellsZ, columns, heights } = grid;
+  const safeX = Number.isFinite(x) ? x : minX;
+  const safeZ = Number.isFinite(z) ? z : minZ;
+  const clampedX = THREE.MathUtils.clamp(safeX, minX, minX + width);
+  const clampedZ = THREE.MathUtils.clamp(safeZ, minZ, minZ + depth);
+  const gx = ((clampedX - minX) / width) * cellsX;
+  const gz = ((clampedZ - minZ) / depth) * cellsZ;
+  const column = Math.min(cellsX - 1, Math.max(0, Math.floor(gx)));
+  const row = Math.min(cellsZ - 1, Math.max(0, Math.floor(gz)));
+  const u = THREE.MathUtils.clamp(gx - column, 0, 1);
+  const v = THREE.MathUtils.clamp(gz - row, 0, 1);
+
+  const northWest = heights[row * columns + column] ?? 0;
+  const northEast = heights[row * columns + column + 1] ?? northWest;
+  const southWest = heights[(row + 1) * columns + column] ?? northWest;
+  const southEast = heights[(row + 1) * columns + column + 1] ?? southWest;
+
+  if (u >= v) {
+    return northWest + (northEast - northWest) * u + (southEast - northEast) * v;
+  }
+  return northWest + (southEast - southWest) * u + (southWest - northWest) * v;
+}
+
+/**
+ * Terreno low-poly: griglia XZ con colori per vertice, facce piatte, piano di posa
+ * vicino alla strada e piazzole livellate. Restituisce anche `heightAt` (quota
+ * della mesh) per appoggiare scatter e landmark senza galleggiamenti.
+ */
 export function createTerrain(
   route: JourneyRoute,
   materials: SceneMaterials,
   quality: QualityProfile,
   scope: ResourceScope,
-): THREE.Mesh {
+  pads: readonly TerrainPad[] = [],
+): TerrainSurface {
   const { bounds, seed } = route;
-  const minX = bounds.minX - TERRAIN_MARGIN;
-  const maxX = bounds.maxX + TERRAIN_MARGIN;
-  const minZ = bounds.minZ - TERRAIN_MARGIN;
-  const maxZ = bounds.maxZ + TERRAIN_MARGIN;
+  const minX = bounds.minX - TERRAIN.margin;
+  const maxX = bounds.maxX + TERRAIN.margin;
+  const minZ = bounds.minZ - TERRAIN.margin;
+  const maxZ = bounds.maxZ + TERRAIN.margin;
   const width = maxX - minX;
   const depth = maxZ - minZ;
 
   const cellsX = THREE.MathUtils.clamp(
     Math.ceil(width / quality.terrainCellSize),
-    TERRAIN_MIN_SEGMENTS,
+    TERRAIN.minSegments,
     quality.terrainMaxSegments,
   );
   const cellsZ = THREE.MathUtils.clamp(
     Math.ceil(depth / quality.terrainCellSize),
-    TERRAIN_MIN_SEGMENTS,
+    TERRAIN.minSegments,
     quality.terrainMaxSegments,
   );
   const columns = cellsX + 1;
@@ -169,6 +296,7 @@ export function createTerrain(
   const vertexCount = columns * rows;
   const positions = new Float32Array(vertexCount * 3);
   const colors = new Float32Array(vertexCount * 3);
+  const heights = new Float32Array(vertexCount);
   const indices =
     vertexCount > 65535
       ? new Uint32Array(cellsX * cellsZ * 6)
@@ -180,11 +308,12 @@ export function createTerrain(
     const z = minZ + (row / cellsZ) * depth;
     for (let column = 0; column < columns; column += 1) {
       const x = minX + (column / cellsX) * width;
-      const sample = sampleTerrain(x, z, route.samples, seed);
+      const sample = sampleTerrain(x, z, route.samples, seed, pads);
       positions[vertex * 3] = x;
       positions[vertex * 3 + 1] = sample.height;
       positions[vertex * 3 + 2] = z;
-      terrainColor(x, z, sample.roadDistance, seed, color);
+      heights[vertex] = sample.height;
+      terrainColor(x, z, sample.roadDistance, seed, pads, color);
       colors[vertex * 3] = color.r;
       colors[vertex * 3 + 1] = color.g;
       colors[vertex * 3 + 2] = color.b;
@@ -221,5 +350,17 @@ export function createTerrain(
   const mesh = new THREE.Mesh(geometry, materials.terrain);
   mesh.name = 'terrain';
   mesh.receiveShadow = true;
-  return mesh;
+
+  const grid: Grid = { minX, minZ, width, depth, cellsX, cellsZ, columns, heights };
+  const extent: TerrainExtent = { minX, maxX, minZ, maxZ, width, depth };
+
+  return {
+    mesh,
+    pads,
+    extent,
+    heightAt: (x: number, z: number): number => sampleGridHeight(grid, x, z),
+    roadDistanceAt: (x: number, z: number): number =>
+      nearestRoadPoint(route.samples, Number.isFinite(x) ? x : minX, Number.isFinite(z) ? z : minZ)
+        .distance,
+  };
 }

@@ -1,8 +1,8 @@
 # Portfolio — Atlante di fine estate
 
-Portfolio personale con un diorama 3D low-poly guidato dallo scroll: un camper compatto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti). I testi restano HTML accessibile e leggibile anche senza WebGL.
+Portfolio personale con un diorama 3D low-poly guidato dallo scroll: un camper compatto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti), tra piazzole, landmark, boschi, rocce/nuvole e polvere. I testi restano HTML accessibile e leggibile anche senza WebGL.
 
-**Stato:** #6 completato — scroll engine, camera follow provvisoria e camper compatto procedurale guidato dal DriveFrame (ruote, sterzo, rollio, beccheggio, stop e polvere pooled); landmark, scatter e camera cinematografica arrivano dal #7.
+**Stato:** #7 completato — mondo seedato con terreno collinare e piazzole, cinque landmark data-driven (gate, studio, depot, pavilion, lookout) con cartelli e bandiere, scatter in `InstancedMesh` e atmosfera leggera; camera follow provvisoria e camper compatto invariati. La camera cinematografica per tappa arriva dal #8.
 
 ## Requisiti
 
@@ -44,14 +44,14 @@ src/ui/                renderStatic, asset SVG, navigazione, barra avanzamento
 src/scroll/            ancore pure, ScrollJourney (Lenis + loop RAF unico)
 src/drive/             DriveSource e ScrollDriveSource
 src/styles/            token, base, layout responsive, componenti
-src/scene/             route, renderer, camera follow, camper procedurale, strada, terreno, polvere
+src/scene/             route, renderer, camera follow, camper, mondo (strada, terreno, scatter, landmark, atmosfera, polvere)
 src/config.ts          base URL, assetUrl, costanti sito
 index.html             template con segnaposto per il prerender
 vite.config.ts         alias "@", plugin prerender, config Vitest
-tests/                 unit contenuti, prerender, route, ancore, drive, camera, camper, polvere
+tests/                 unit contenuti, prerender, route, ancore, drive, camera, camper, polvere, mondo
 ```
 
-La struttura completa prevista (landmark, camera cinematografica, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+La struttura completa prevista (camera cinematografica, dialoghi, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Documentazione
 

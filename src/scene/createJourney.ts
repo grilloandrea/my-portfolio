@@ -15,11 +15,10 @@ import {
   SCENE_FOV,
   SCENE_NEAR,
 } from './renderer.ts';
+import { createWorld, type WorldSystem } from './createWorld.ts';
 import { ResourceScope } from './resources.ts';
 import { buildRoute, type JourneyRoute } from './route.ts';
 import { createDust } from './world/dust.ts';
-import { createRoad } from './world/road.ts';
-import { createTerrain } from './world/terrain.ts';
 
 const HOST_SELECTOR = '[data-scene-host]';
 const CANVAS_SELECTOR = '[data-scene-canvas]';
@@ -55,10 +54,10 @@ function prefersReducedMotion(): boolean {
 
 /**
  * Bootstrap della scena 3D: importata dinamicamente dopo il primo paint.
- * Monta renderer, luci, strada, terreno, macchinina e polvere; il movimento segue
- * lo scroll tramite `ScrollDriveSource` e la camera follow provvisoria, dentro il
- * loop RAF di `ScrollJourney`. Se WebGL2 non è disponibile lascia visibile la
- * tavola SVG e non registra nulla.
+ * Monta renderer, luci, mondo (terreno, strada, scatter, landmark, atmosfera),
+ * camper e polvere; il movimento segue lo scroll tramite `ScrollDriveSource` e
+ * la camera follow provvisoria, dentro il loop RAF di `ScrollJourney`. Se WebGL2
+ * non è disponibile lascia visibile la tavola SVG e non registra nulla.
  */
 export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle {
   const root = options.root ?? document;
@@ -94,7 +93,8 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
     // I progressi ad arco di curva delle tappe aggiornano la mappatura delle ancore.
     scroll?.setStopProgress(route.stops.map((stop) => stop.progress));
 
-    const scene = createScene(route, quality, scope);
+    const isReducedMotion = (): boolean => scroll?.reducedMotion ?? prefersReducedMotion();
+    const { scene, world } = createScene(route, quality, scope, isReducedMotion);
     const camera = new THREE.PerspectiveCamera(SCENE_FOV, 1, SCENE_NEAR, SCENE_FAR);
     const rig = createCameraRig(camera, route);
     const car = createCar(scope);
@@ -103,7 +103,6 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
     scope.defer(() => {
       carAnimator.dispose();
     });
-    const isReducedMotion = (): boolean => scroll?.reducedMotion ?? prefersReducedMotion();
     const dust = createDust({
       seed: route.seed,
       quality,
@@ -159,12 +158,15 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
       }
     };
 
-    /** Avanza drive, camera, auto e polvere, aggiorna lo stato e disegna; true se servono altri frame. */
+    /** Avanza drive, camera, camper, polvere e atmosfera, aggiorna lo stato e disegna. */
     const applyFrame = (deltaSeconds: number, snap: boolean): boolean => {
       lastFrame = drive.update(deltaSeconds);
       rig.update(lastFrame, deltaSeconds, snap);
       carAnimator.update(lastFrame, deltaSeconds, snap);
       const dustActive = dust.update(lastFrame, deltaSeconds, snap);
+      const motionActive =
+        !drive.isSettled || !rig.isSettled || !carAnimator.isSettled || dustActive;
+      const ambientActive = world.update(deltaSeconds, snap, motionActive);
       publishProgress(lastFrame.progress);
       publishDust(dust.activeCount);
       publishBraking(carAnimator.isBraking);
@@ -172,7 +174,7 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
         renderer.render(scene, camera);
         markReady();
       }
-      return !drive.isSettled || !rig.isSettled || !carAnimator.isSettled || dustActive;
+      return motionActive || ambientActive;
     };
 
     const onFrame = (deltaSeconds: number): boolean => {
@@ -269,12 +271,13 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
   return handle;
 }
 
-/** Scena, luci e mondo statico (senza loop proprio: i frame arrivano da ScrollJourney). */
+/** Scena, luci e mondo (senza loop proprio: i frame arrivano da ScrollJourney). */
 function createScene(
   route: JourneyRoute,
   quality: QualityProfile,
   scope: ResourceScope,
-): THREE.Scene {
+  reducedMotion: () => boolean,
+): { scene: THREE.Scene; world: WorldSystem } {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SCENE_COLORS.sky);
 
@@ -283,13 +286,10 @@ function createScene(
   addLighting(scene, route, quality);
 
   const materials = createMaterials(scope);
-  const world = new THREE.Group();
-  world.name = 'world';
-  world.add(createTerrain(route, materials, quality, scope));
-  world.add(createRoad(route, materials, scope));
-  scene.add(world);
+  const world = createWorld({ route, materials, quality, scope, reducedMotion });
+  scene.add(world.group);
 
-  return scene;
+  return { scene, world };
 }
 
 /** Sole caldo direzionale (ombra morbida) + emisfero cielo/terra. */

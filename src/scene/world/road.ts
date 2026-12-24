@@ -9,7 +9,10 @@ export const ROAD = {
   shoulderWidth: 1.15,
   surfaceLift: 0.065,
   shoulderInnerLift: 0.05,
-  shoulderOuterLift: 0,
+  /** Piega intermedia della spalla: il bordo esterno rientra sotto il piano di posa del terreno. */
+  shoulderMidOffset: 0.58,
+  shoulderMidLift: 0.016,
+  shoulderOuterLift: -0.072,
   markingLift: 0.082,
   markingWidth: 0.14,
   dashLength: 1.45,
@@ -24,17 +27,60 @@ export const ROAD_BED_DROP = 0.04;
 
 const RIBBON_UV_SCALE = 0.22;
 
+/** Tinte della carreggiata: centro consumato più chiaro, bordi leggermente più caldi. */
+const ROAD_CENTER = 0xf3e7d2;
+const ROAD_EDGE = 0xe8d8be;
+/** Spalle in terra battuta: più chiare verso l'asfalto, più scure e infossate all'esterno. */
+const SHOULDER_INNER = 0xc3ad8b;
+const SHOULDER_MID = 0xb7a17f;
+const SHOULDER_OUTER = 0xa68f6f;
+
+interface Rgb {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+}
+
 interface RibbonStrip {
   readonly from: number;
   readonly to: number;
   readonly fromLift: number;
   readonly toLift: number;
+  readonly fromColor: number;
+  readonly toColor: number;
+  /** Ampiezza della variazione chiaro/scuro deterministica lungo il nastro. */
+  readonly variation: number;
+  /** Lato del nastro (per disallineare la variazione tra sinistra e destra). */
+  readonly side: number;
 }
 
 interface RibbonBuffers {
   readonly positions: number[];
+  readonly colors: number[];
   readonly uvs: number[];
   readonly indices: number[];
+}
+
+function hexToRgb(hex: number): Rgb {
+  return {
+    r: ((hex >> 16) & 0xff) / 255,
+    g: ((hex >> 8) & 0xff) / 255,
+    b: (hex & 0xff) / 255,
+  };
+}
+
+/** Hash deterministica in [-1, 1] per la variazione cromatica dei vertici. */
+function hashSigned(value: number): number {
+  const s = Math.sin(value * 12.9898 + 4.1414) * 43758.5453;
+  return (s - Math.floor(s)) * 2 - 1;
+}
+
+function pushColor(buffer: number[], rgb: Rgb, shade: number): void {
+  buffer.push(
+    THREE.MathUtils.clamp(rgb.r * shade, 0, 1),
+    THREE.MathUtils.clamp(rgb.g * shade, 0, 1),
+    THREE.MathUtils.clamp(rgb.b * shade, 0, 1),
+  );
 }
 
 /** Aggiunge una striscia continua lungo i campioni; `from` è il lato sinistro, `to` il destro. */
@@ -44,6 +90,8 @@ function appendRibbon(
   strip: RibbonStrip,
 ): void {
   const baseVertex = buffers.positions.length / 3;
+  const fromRgb = hexToRgb(strip.fromColor);
+  const toRgb = hexToRgb(strip.toColor);
 
   for (const sample of samples) {
     const { position, right, distance } = sample;
@@ -61,6 +109,13 @@ function appendRibbon(
       toZ,
     );
     buffers.uvs.push(0, distance * RIBBON_UV_SCALE, 1, distance * RIBBON_UV_SCALE);
+
+    const fromShade =
+      1 + strip.variation * hashSigned(distance * 0.37 + strip.from * 1.3 + strip.side * 5.7);
+    const toShade =
+      1 + strip.variation * hashSigned(distance * 0.37 + strip.to * 1.3 + strip.side * 5.7);
+    pushColor(buffers.colors, fromRgb, fromShade);
+    pushColor(buffers.colors, toRgb, toShade);
   }
 
   for (let index = 0; index < samples.length - 1; index += 1) {
@@ -77,13 +132,14 @@ function buildRibbonGeometry(
   samples: readonly RouteSample[],
   strips: readonly RibbonStrip[],
 ): THREE.BufferGeometry {
-  const buffers: RibbonBuffers = { positions: [], uvs: [], indices: [] };
+  const buffers: RibbonBuffers = { positions: [], colors: [], uvs: [], indices: [] };
   for (const strip of strips) {
     appendRibbon(buffers, samples, strip);
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(buffers.positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(buffers.colors, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(buffers.uvs, 2));
   geometry.setIndex(buffers.indices);
   geometry.computeVertexNormals();
@@ -131,8 +187,9 @@ function buildMarkingGeometry(route: JourneyRoute): THREE.BufferGeometry | null 
 }
 
 /**
- * Strada a nastro composta da superficie, due spalle in terra battuta e
- * segnaletica centrale tratteggiata. Ogni mesh condivide i materiali della scena.
+ * Strada a nastro composta da superficie, due spalle in terra battuta con bordo
+ * piegato sotto il terreno e segnaletica centrale tratteggiata. I colori per
+ * vertice danno una variazione tattile senza texture; i materiali sono condivisi.
  */
 export function createRoad(
   route: JourneyRoute,
@@ -142,13 +199,29 @@ export function createRoad(
   const group = new THREE.Group();
   group.name = 'road';
 
+  const shoulderMid = ROAD_HALF_WIDTH + ROAD.shoulderMidOffset;
+
   const surfaceGeometry = scope.add(
     buildRibbonGeometry(route.samples, [
       {
         from: -ROAD_HALF_WIDTH,
+        to: 0,
+        fromLift: ROAD.surfaceLift,
+        toLift: ROAD.surfaceLift,
+        fromColor: ROAD_EDGE,
+        toColor: ROAD_CENTER,
+        variation: 0.035,
+        side: -1,
+      },
+      {
+        from: 0,
         to: ROAD_HALF_WIDTH,
         fromLift: ROAD.surfaceLift,
         toLift: ROAD.surfaceLift,
+        fromColor: ROAD_CENTER,
+        toColor: ROAD_EDGE,
+        variation: 0.035,
+        side: 1,
       },
     ]),
   );
@@ -161,15 +234,43 @@ export function createRoad(
     buildRibbonGeometry(route.samples, [
       {
         from: -ROAD_CORRIDOR_HALF_WIDTH,
-        to: -ROAD_HALF_WIDTH,
+        to: -shoulderMid,
         fromLift: ROAD.shoulderOuterLift,
+        toLift: ROAD.shoulderMidLift,
+        fromColor: SHOULDER_OUTER,
+        toColor: SHOULDER_MID,
+        variation: 0.07,
+        side: -1,
+      },
+      {
+        from: -shoulderMid,
+        to: -ROAD_HALF_WIDTH,
+        fromLift: ROAD.shoulderMidLift,
         toLift: ROAD.shoulderInnerLift,
+        fromColor: SHOULDER_MID,
+        toColor: SHOULDER_INNER,
+        variation: 0.07,
+        side: -1,
       },
       {
         from: ROAD_HALF_WIDTH,
-        to: ROAD_CORRIDOR_HALF_WIDTH,
+        to: shoulderMid,
         fromLift: ROAD.shoulderInnerLift,
+        toLift: ROAD.shoulderMidLift,
+        fromColor: SHOULDER_INNER,
+        toColor: SHOULDER_MID,
+        variation: 0.07,
+        side: 1,
+      },
+      {
+        from: shoulderMid,
+        to: ROAD_CORRIDOR_HALF_WIDTH,
+        fromLift: ROAD.shoulderMidLift,
         toLift: ROAD.shoulderOuterLift,
+        fromColor: SHOULDER_MID,
+        toColor: SHOULDER_OUTER,
+        variation: 0.07,
+        side: 1,
       },
     ]),
   );

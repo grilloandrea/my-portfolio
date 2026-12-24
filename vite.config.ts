@@ -40,8 +40,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      // Three.js vive in uno chunk separato caricato dopo il primo paint (~560 kB min, ~141 kB gzip).
-      chunkSizeWarningLimit: 650,
+      // Three.js e il mondo vivono in uno chunk separato caricato dopo il primo paint (~654 kB min, ~172 kB gzip).
+      chunkSizeWarningLimit: 700,
     },
     test: {
       environment: 'node',
