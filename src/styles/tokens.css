@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light;
+
+  /* Palette — Atlante di fine estate */
+  --color-paper: #f4efe5;
+  --color-paper-light: #fff9ef;
+  --color-ink: #20302a;
+  --color-ink-muted: #59665f;
+  --color-sage: #71836a;
+  --color-forest: #2f4a3d;
+  --color-terracotta: #c65f3d;
+  --color-terracotta-dark: #9b432d;
+  --color-ochre: #d9a441;
+  --color-sky: #bfd4cf;
+  --color-stone: #d7c7af;
+
+  /* Tipografia */
+  --font-display: 'Fraunces Variable', georgia, serif;
+  --font-body: 'Manrope Variable', system-ui, sans-serif;
+
+  /* Movimento */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-base: 360ms;
+
+  /* Layout */
+  --content-width: 72rem;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+}

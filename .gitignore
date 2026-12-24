@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.vite/
+coverage/
+playwright-report/
+test-results/
+artifacts/
+*.log
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
