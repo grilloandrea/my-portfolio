@@ -8,6 +8,7 @@ import './styles/components.css';
 import { stops } from './content/journey.ts';
 import type { JourneyHandle } from './scene/createJourney.ts';
 import { ScrollJourney } from './scroll/ScrollJourney.ts';
+import { initEnhancements, type EnhancementsHandle } from './ui/enhance.ts';
 import { initNavigation, type NavigationHandle } from './ui/navigation.ts';
 import { initScrollProgress, type ScrollProgressHandle } from './ui/progress.ts';
 
@@ -16,6 +17,7 @@ document.documentElement.dataset.ready = 'true';
 let journey: JourneyHandle | null = null;
 let navigation: NavigationHandle | null = null;
 let progress: ScrollProgressHandle | null = null;
+let enhancements: EnhancementsHandle | null = null;
 let scrollJourney: ScrollJourney | null = null;
 let disposed = false;
 
@@ -46,6 +48,7 @@ function afterFirstPaint(task: () => void): void {
 scrollJourney = new ScrollJourney({ stops });
 navigation = initNavigation(scrollJourney);
 progress = initScrollProgress(scrollJourney);
+enhancements = initEnhancements({ journey: scrollJourney, doc: document, win: window });
 
 afterFirstPaint(() => {
   if (disposed || !scrollJourney) {
@@ -75,6 +78,8 @@ if (import.meta.hot) {
     navigation = null;
     progress?.dispose();
     progress = null;
+    enhancements?.dispose();
+    enhancements = null;
     scrollJourney?.dispose();
     scrollJourney = null;
   });

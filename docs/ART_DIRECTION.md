@@ -39,11 +39,12 @@ Deve risultare solare, editoriale e riconoscibile; il camper compatto è il filo
 - Carta e inchiostro, pannelli solidi, linee sottili, ombre morbide; niente vetro, blur o glow. Testo sempre selezionabile.
 - **Desktop ≥68rem:** scena fissa a viewport sotto header solido da 4.5rem; pannelli carta alternati `data-layout="left|right"`, larghezza 41rem (47rem per Progetti), bordo, raggio 1.65rem, barra accento in alto. Safe area opposta libera per la scena.
 - **Mobile/tablet <68rem:** header compatto 5.25rem (brand + nav a 5 voci), finestra scena fissa in alto `clamp(18rem, 42svh, 24rem)` con bordo carta ricurvo; il contenuto scorre sotto su foglio carta. Contatti come scheda bosco arrotondata.
-- **Card progetto:** anteprima 16:10, poi meta categoria/anno, titolo, sommario, stack; orizzontali da 40rem, verticali sotto. Senza media reali usano tavole SVG editoriali per categoria (`assets.ts`), non screenshot finti.
+- **Card progetto:** anteprima 16:10, numero catalogo, meta categoria/anno, titolo, sommario, stack e trigger “Apri la scheda”; orizzontali da 40rem, verticali sotto. Senza media reali usano tavole SVG editoriali per categoria (`assets.ts`), non screenshot finti. Filtri categoria come chip carta/inchiostro con conteggio ocra, derivati dai dati.
+- **Dialoghi progetto (#9):** da 48rem dialogo carta centrato a due colonne (media a sinistra, testo e azioni a destra); sotto 48rem bottom sheet a tutta larghezza con maniglia, header sticky e scroll interno. Backdrop inchiostro trasparente 64%, nessun blur; focus nativo, chiusura con X/Chiudi, Escape o backdrop. Pulsanti link solo se reali; senza link una nota sobria. Copia email con feedback testuale e icona check; CV solo se presente.
 - **Dettagli tattili:** passaporto hero con sigillo “AR”, indice competenze a righe, timeline con rail e diamond, cartolina contatti con bordo airmail e timbro. Hover −2px e ombra lieve, transizioni 180–320ms.
 - Focus visibile 3px `--color-focus` con offset 3px; skip link “Vai al contenuto” sempre primo nel DOM; hover mai unico segnale.
 - **Tappa attiva e avanzamento (#5):** il link corrente del menu ha `aria-current="location"` (testo ink, fondo `--color-paper-deep`, sottolineatura interna 2px terracotta: non solo colore). Una barra terracotta da 2px sul bordo inferiore dell'header (`scaleX`, senza transizioni, `aria-hidden`) segue l'avanzamento del documento sullo scroll reale.
-- Icone SVG locali lineari, nessuna emoji. Niente modali o animazioni avanzate prima di #9–#10.
+- Icone SVG locali lineari (`arrow*`, `pin`, `mail`, `code`, `contact`, `download`, `compass`, `close`, `copy`, `check`), nessuna emoji. Animazioni avanzate di scroll/reveal: #10.
 
 ## Scena 3D
 

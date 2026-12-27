@@ -88,6 +88,7 @@ export class ScrollJourney {
   private hidden: boolean;
   private disposed = false;
   private reduced: boolean;
+  private locked = false;
 
   constructor(options: ScrollJourneyOptions) {
     this.win = window;
@@ -160,6 +161,39 @@ export class ScrollJourney {
     this.refresh();
   }
 
+  /** Blocca scroll del documento e Lenis (dialoghi modali); `false` riattiva tutto. */
+  setScrollLocked(locked: boolean): void {
+    if (this.disposed || this.locked === locked) {
+      return;
+    }
+    const docEl = this.doc.documentElement;
+
+    if (locked) {
+      const scrollbar = Math.max(0, this.win.innerWidth - docEl.clientWidth);
+      docEl.style.setProperty('--scroll-lock-compensation', `${scrollbar}px`);
+      if (scrollbar > 0) {
+        docEl.style.paddingRight = `${scrollbar}px`;
+      }
+      this.locked = true;
+      docEl.classList.add('is-scroll-locked');
+      this.lenis?.stop();
+      return;
+    }
+
+    this.locked = false;
+    this.releaseScrollLock();
+    this.lenis?.start();
+    this.refresh();
+    this.wake();
+  }
+
+  private releaseScrollLock(): void {
+    const docEl = this.doc.documentElement;
+    docEl.classList.remove('is-scroll-locked');
+    docEl.style.removeProperty('--scroll-lock-compensation');
+    docEl.style.paddingRight = '';
+  }
+
   /** Ricalcola ancore e limiti (resize, font, contenuto) e riallinea lo snapshot. */
   refresh(): void {
     if (this.disposed) {
@@ -189,7 +223,7 @@ export class ScrollJourney {
 
   /** Scorre a una coordinata documento (px), con Lenis se attivo o in modo istantaneo. */
   scrollToY(target: number, options: ScrollToOptions = {}): void {
-    if (this.disposed) {
+    if (this.disposed || this.locked) {
       return;
     }
     const top = Math.min(this.layout.maxScroll, Math.max(0, Number.isFinite(target) ? target : 0));
@@ -229,6 +263,8 @@ export class ScrollJourney {
     this.wantNextFrame = false;
     this.listeners.clear();
     this.frameListeners.clear();
+    this.locked = false;
+    this.releaseScrollLock();
     this.disableLenis();
     for (let index = this.cleanups.length - 1; index >= 0; index -= 1) {
       this.cleanups[index]?.();
@@ -351,6 +387,9 @@ export class ScrollJourney {
     });
     this.lenis = lenis;
     this.lenisOff = lenis.on('scroll', this.handleLenisScroll);
+    if (this.locked) {
+      lenis.stop();
+    }
   }
 
   private disableLenis(): void {

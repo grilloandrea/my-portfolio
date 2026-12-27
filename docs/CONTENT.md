@@ -81,8 +81,16 @@ Lo schema completo e i vincoli stanno in `src/content/types.ts` e `src/content/i
 
 - Percorso pubblico: `public/media/projects/<slug>-<variante>.webp|avif`; URL nei dati senza slash iniziale (es. `media/projects/taccuino-di-viaggio-01.webp`). Percorsi assoluti, con schema o `..` bloccano la validazione.
 - Specifica sempre `alt` non vuoto, `width` e `height` interi positivi. Preferisci WebP/AVIF ≤150 KiB, dimensioni reali.
-- Video solo se utile: `type: 'video'`, `poster` relativo, `preload: 'none'`, avvio esplicito, nessun autoplay.
-- Placeholder: SVG editoriali originali e locali, non screenshot finti di prodotti.
+- Video solo se utile: `type: 'video'`, `poster` relativo, `preload: 'none'`, avvio esplicito, nessun autoplay; in card e dialogo il video non parte da solo e non viene scaricato finché non lo si avvia.
+- Placeholder: SVG editoriali originali e locali, non screenshot finti di prodotti. `media[0]` è l’anteprima della card; il dialogo mostra tutte le voci.
+
+## Dialoghi, filtri e contatti
+
+- **Filtri categoria:** generati dai progetti presenti (ordine `PROJECT_CATEGORIES`); con una sola categoria il gruppo non compare. I pulsanti restano `hidden` finché `enhance.ts` non li attiva; senza JS le card sono tutte visibili.
+- **Card e dialoghi:** ogni card ha il trigger `?progetto=<slug>`; il `<dialog>` è prerenderizzato con problema, soluzione, stack, media e soli link non nulli. Con `live`/`github` null compare la nota “Demo e codice non pubblici al momento.” senza pulsanti finti. Niente iframe.
+- **Deep link:** `?progetto=<slug>` apre il dialogo al caricamento, al reload e con indietro/avanti, preservando altri parametri e hash; slug sconosciuti vengono rimossi. Alla chiusura l’URL torna pulito senza cambiare entry né scroll; il focus torna al trigger (o a `#contenuto` sul deep link diretto).
+- **Email:** con `contacts.email` valorizzata compare il pulsante “Copia” (clipboard + fallback) con feedback `role="status"`; senza email il canale non esiste. Senza JS il pulsante resta nascosto e funziona il link `mailto:`.
+- **CV:** il canale “Scarica il CV in PDF” compare solo con `cvUrl` valorizzata e punta a `public/<cvUrl>` con `download`; senza `cvUrl` nessun link. Verifica che il file esista in `public/` per evitare download rotti.
 
 ## SEO e pubblicazione
 

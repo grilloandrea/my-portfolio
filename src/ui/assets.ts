@@ -28,6 +28,9 @@ export const icons = {
   contact: `<svg ${ICON_ATTRS}><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="8" cy="9" r="1.6"/><path d="M5.6 13.5c.5-1.3 1.4-2 2.4-2s1.9.7 2.4 2"/><path d="M12.5 8.5h2.5M12.5 11.5h2.5"/></svg>`,
   download: `<svg ${ICON_ATTRS}><path d="M10 3.5v9"/><path d="m6.5 9 3.5 3.5L13.5 9"/><path d="M4 15.5h12"/></svg>`,
   compass: `<svg ${ICON_ATTRS}><circle cx="10" cy="10" r="7"/><path d="m12.8 7.2-1.5 4.1-4.1 1.5 1.5-4.1 4.1-1.5Z"/></svg>`,
+  close: `<svg ${ICON_ATTRS}><path d="m5 5 10 10"/><path d="M15 5 5 15"/></svg>`,
+  copy: `<svg ${ICON_ATTRS}><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/></svg>`,
+  check: `<svg ${ICON_ATTRS}><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>`,
 } as const;
 
 const SCENE_ILLUSTRATION = `
@@ -324,10 +327,11 @@ interface PlateOptions {
   readonly slug: string;
   readonly title: string;
   readonly body: string;
+  readonly idPrefix: string;
 }
 
-function renderPlate({ category, slug, title, body }: PlateOptions): string {
-  const titleId = `project-plate-${slug}-title`;
+function renderPlate({ category, slug, title, body, idPrefix }: PlateOptions): string {
+  const titleId = `${idPrefix}-${slug}-title`;
 
   return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="${titleId}" data-plate="${category}">
@@ -617,7 +621,12 @@ const PLATE_EXPERIMENT = `
   </g>
 `;
 
-export function renderProjectPlate(category: ProjectCategory, slug: string, title: string): string {
+export function renderProjectPlate(
+  category: ProjectCategory,
+  slug: string,
+  title: string,
+  idPrefix = 'project-plate',
+): string {
   const bodies: Readonly<Record<ProjectCategory, string>> = {
     'web-app': PLATE_WEB_APP,
     app: PLATE_APP,
@@ -625,5 +634,5 @@ export function renderProjectPlate(category: ProjectCategory, slug: string, titl
     experiment: PLATE_EXPERIMENT,
   };
 
-  return renderPlate({ category, slug, title, body: bodies[category] });
+  return renderPlate({ category, slug, title, body: bodies[category], idPrefix });
 }

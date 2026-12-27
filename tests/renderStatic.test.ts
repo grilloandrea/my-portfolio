@@ -14,6 +14,16 @@ const TEMPLATE = `<!doctype html>
   </body>
 </html>`;
 
+function getDialog(html: string, slug: string): string {
+  const match = html.match(
+    new RegExp(`<dialog[^>]*data-project-dialog="${slug}"[^>]*>[\\s\\S]*?</dialog>`),
+  );
+  if (!match) {
+    throw new Error(`Dialogo ${slug} non trovato`);
+  }
+  return match[0];
+}
+
 describe('renderStatic', () => {
   it('prerenderizza skip link, scena, header, cinque tappe e footer', () => {
     const html = renderStatic(content, { base: '/', year: 2026 });
@@ -60,9 +70,169 @@ describe('renderStatic', () => {
 
     expect(html).not.toContain('channel-link');
     expect(html).not.toContain('class="text-link"');
+    expect(html).not.toContain('data-copy-email');
+    expect(html).not.toContain('data-channel="cv"');
+    expect(html).not.toContain('Scarica il CV');
     expect(html).not.toContain('>null<');
     expect(html).not.toContain('undefined');
     expect(html).not.toContain('target="_blank"');
+    expect(html).not.toMatch(/\bautoplay\b/);
+    for (const project of projects) {
+      const dialog = getDialog(html, project.slug);
+      expect(dialog).toContain('Demo e codice non pubblici al momento.');
+      expect(dialog).not.toContain('class="button button--');
+      expect(dialog).not.toContain('class="text-link"');
+    }
+  });
+
+  it('deriva i filtri categoria dai progetti e collega card e dialoghi', () => {
+    const html = renderStatic(content, { base: '/', year: 2026 });
+    const filterValues = [...html.matchAll(/data-project-filter="([^"]+)"/g)].map(
+      (match) => match[1],
+    );
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+
+    expect(filterValues).toEqual(['all', 'web-app', 'app', 'tool', 'experiment']);
+    expect(html.match(/class="filter-chip"/g)).toHaveLength(5);
+    expect(html).toContain(
+      'data-project-filters role="group" aria-label="Filtra i progetti per categoria" hidden',
+    );
+    expect(html.match(/<dialog class="project-dialog"/g)).toHaveLength(projects.length);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    for (const project of projects) {
+      const dialog = getDialog(html, project.slug);
+      expect(html).toContain(`data-project-card="${project.slug}"`);
+      expect(html).toContain(
+        `href="?progetto=${project.slug}" data-project-open="${project.slug}"`,
+      );
+      expect(html).toContain(`id="progetto-dialog-${project.slug}"`);
+      expect(html).toContain(`data-project-dialog="${project.slug}"`);
+      expect(dialog).toContain(`aria-labelledby="project-dialog-${project.slug}-title"`);
+      expect(dialog).toContain('autofocus');
+      expect(dialog).toContain('data-project-close');
+      expect(dialog).toContain('data-lenis-prevent');
+      expect(dialog).toContain('Il problema');
+      expect(dialog).toContain('La soluzione');
+      expect(dialog).toContain(project.problem);
+      expect(dialog).toContain(project.solution);
+      expect(dialog).toContain('Stack');
+      expect(dialog).toContain(project.summary);
+    }
+
+    const mixed: PortfolioContent = {
+      ...content,
+      projects: projects.map((project, index) =>
+        index < 2 ? project : { ...project, category: 'tool' as const },
+      ),
+    };
+    const mixedHtml = renderStatic(mixed, { base: '/', year: 2026 });
+    expect(
+      [...mixedHtml.matchAll(/data-project-filter="([^"]+)"/g)].map((match) => match[1]),
+    ).toEqual(['all', 'web-app', 'tool']);
+
+    const single: PortfolioContent = {
+      ...content,
+      projects: projects.map((project) => ({ ...project, category: 'web-app' as const })),
+    };
+    const singleHtml = renderStatic(single, { base: '/', year: 2026 });
+    expect(singleHtml).not.toContain('data-project-filters');
+  });
+
+  it('rende media locali lazy, video senza autoplay e link reali nei dialoghi', () => {
+    const rich: PortfolioContent = {
+      ...content,
+      projects: projects.map((project, index) =>
+        index === 0
+          ? {
+              ...project,
+              media: [
+                {
+                  type: 'image' as const,
+                  src: 'media/projects/taccuino-01.webp',
+                  alt: 'Mappa del taccuino',
+                  width: 1200,
+                  height: 800,
+                },
+                {
+                  type: 'video' as const,
+                  src: 'media/projects/taccuino-demo.mp4',
+                  poster: 'media/projects/taccuino-poster.webp',
+                  alt: 'Dimostrazione del taccuino',
+                  width: 1200,
+                  height: 800,
+                  preload: 'none' as const,
+                },
+              ],
+              links: {
+                live: 'https://taccuino.example.org/',
+                github: 'https://github.com/grilloandrea/taccuino',
+              },
+            }
+          : project,
+      ),
+    };
+    const html = renderStatic(rich, { base: '/my-portfolio/', year: 2026 });
+    const dialog = getDialog(html, 'taccuino-di-viaggio');
+
+    expect(dialog).toContain('src="/my-portfolio/media/projects/taccuino-01.webp"');
+    expect(dialog).toContain('loading="lazy"');
+    expect(dialog).toContain('decoding="async"');
+    expect(dialog).toContain('alt="Mappa del taccuino"');
+    expect(dialog).toContain('src="/my-portfolio/media/projects/taccuino-demo.mp4"');
+    expect(dialog).toContain('poster="/my-portfolio/media/projects/taccuino-poster.webp"');
+    expect(dialog).toContain('preload="none"');
+    expect(dialog).toContain('controls');
+    expect(dialog).toContain('data-lazy-video');
+    expect(dialog).not.toMatch(/\bautoplay\b/);
+    expect(dialog).not.toContain('<iframe');
+
+    expect(dialog).toContain('class="button button--primary"');
+    expect(dialog).toContain('href="https://taccuino.example.org/"');
+    expect(dialog).toContain('class="button button--secondary"');
+    expect(dialog).toContain('href="https://github.com/grilloandrea/taccuino"');
+    expect(dialog).toContain('target="_blank"');
+    expect(dialog).toContain('rel="noopener noreferrer"');
+    expect(dialog).not.toContain('Demo e codice non pubblici');
+
+    expect(html.match(/data-lazy-video/g)).toHaveLength(1);
+    const placeholderDialog = getDialog(html, 'scaletta');
+    expect(placeholderDialog).toContain('project-dialog-plate-scaletta-title');
+    expect(placeholderDialog).not.toContain('class="button button--');
+
+    const videoPreview: PortfolioContent = {
+      ...content,
+      projects: projects.map((project, index) =>
+        index === 0
+          ? {
+              ...project,
+              media: [
+                {
+                  type: 'video' as const,
+                  src: 'media/projects/taccuino-demo.mp4',
+                  poster: 'media/projects/taccuino-poster.webp',
+                  alt: 'Dimostrazione del taccuino',
+                  width: 1200,
+                  height: 800,
+                  preload: 'none' as const,
+                },
+              ],
+            }
+          : project,
+      ),
+    };
+    const videoHtml = renderStatic(videoPreview, { base: '/', year: 2026 });
+    const cardRegion =
+      videoHtml.match(
+        /<article[^>]*data-project-card="taccuino-di-viaggio"[^>]*>[\s\S]*?<\/article>/,
+      )?.[0] ?? '';
+    expect(cardRegion).toContain('<video class="project-card__media"');
+    expect(cardRegion).toContain('src="/media/projects/taccuino-demo.mp4"');
+    expect(cardRegion).toContain('poster="/media/projects/taccuino-poster.webp"');
+    expect(cardRegion).toContain('preload="none"');
+    expect(cardRegion).toContain('controls');
+    expect(cardRegion).toContain('data-lazy-video');
+    expect(cardRegion).not.toMatch(/\bautoplay\b/);
   });
 
   it('rende link, CV, media e URL con la base corretta', () => {
@@ -102,8 +272,13 @@ describe('renderStatic', () => {
     const html = renderStatic(rich, { base: '/my-portfolio/', year: 2026 });
 
     expect(html).toContain('href="mailto:andrea.rossi@studio.it"');
+    expect(html).toContain('data-channel="email"');
+    expect(html).toContain('data-copy-email="andrea.rossi@studio.it"');
+    expect(html).toContain('aria-label="Copia indirizzo email"');
+    expect(html).toContain('data-copy-feedback role="status" aria-live="polite" hidden');
     expect(html).toContain('src="/my-portfolio/media/projects/taccuino-01.webp"');
     expect(html).toContain('href="/my-portfolio/cv/cv.pdf"');
+    expect(html).toContain('data-channel="cv"');
     expect(html).toContain('download');
     expect(html).toContain('href="https://github.com/grilloandrea"');
     expect(html).toContain('rel="noopener noreferrer"');

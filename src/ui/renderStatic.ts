@@ -1,10 +1,12 @@
-import { PROJECT_CATEGORY_LABELS } from '../content/types.ts';
+import { PROJECT_CATEGORIES, PROJECT_CATEGORY_LABELS } from '../content/types.ts';
 import type {
   Experience,
   JourneyStop,
+  Media,
   PortfolioContent,
   Profile,
   Project,
+  ProjectCategory,
   SkillGroup,
 } from '../content/types.ts';
 import { icons, renderProjectPlate, renderSceneIllustration, resolveAssetUrl } from './assets.ts';
@@ -18,6 +20,7 @@ export interface RenderStaticOptions {
 }
 
 interface ContactChannel {
+  readonly id: 'email' | 'github' | 'linkedin' | 'cv';
   readonly label: string;
   readonly value: string;
   readonly href: string;
@@ -96,6 +99,7 @@ export function renderStatic(content: PortfolioContent, options: RenderStaticOpt
     renderHeader(profile, stops),
     `<main class="portfolio" id="contenuto" tabindex="-1">\n${sections}\n</main>`,
     renderFooter(profile, year),
+    renderProjectDialogs(content.projects, base),
   ].join('\n');
 }
 
@@ -287,20 +291,51 @@ function renderExperienceItem(entry: Experience): string {
           </li>`;
 }
 
+function getFilterCategories(projects: readonly Project[]): readonly ProjectCategory[] {
+  return PROJECT_CATEGORIES.filter((category) =>
+    projects.some((project) => project.category === category),
+  );
+}
+
+function renderProjectFilters(projects: readonly Project[]): string {
+  const categories = getFilterCategories(projects);
+
+  if (categories.length < 2) {
+    return '';
+  }
+
+  const buttons = [
+    `<button type="button" class="filter-chip" data-project-filter="all" aria-pressed="true"><span class="filter-chip__label">Tutti</span><span class="filter-chip__count" aria-hidden="true">${projects.length}</span></button>`,
+    ...categories.map((category) => {
+      const count = projects.filter((project) => project.category === category).length;
+      return `<button type="button" class="filter-chip" data-project-filter="${category}" aria-pressed="false"><span class="filter-chip__label">${escapeHtml(PROJECT_CATEGORY_LABELS[category])}</span><span class="filter-chip__count" aria-hidden="true">${count}</span></button>`;
+    }),
+  ].join('\n            ');
+
+  return `<div class="project-filters" data-project-filters role="group" aria-label="Filtra i progetti per categoria" hidden>
+            ${buttons}
+          </div>`;
+}
+
 function renderProjectsBody(projects: readonly Project[], base: string): string {
   const featuredCount = projects.filter((project) => project.featured).length;
-  const cards = projects.map((project) => renderProjectCard(project, base)).join('\n          ');
+  const cards = projects
+    .map((project, index) => renderProjectCard(project, base, index))
+    .join('\n          ');
 
   return `<div class="project-index">
-          <p class="project-index__label">Indice dei progetti</p>
-          <p class="project-index__meta">${projects.length} progetti personali · ${featuredCount} in evidenza</p>
+          <div class="project-index__row">
+            <p class="project-index__label">Indice dei progetti</p>
+            <p class="project-index__meta" data-project-count aria-live="polite">${projects.length} progetti personali · ${featuredCount} in evidenza</p>
+          </div>
+          ${renderProjectFilters(projects)}
         </div>
-        <div class="project-grid">
+        <div class="project-grid" data-project-grid>
           ${cards}
         </div>`;
 }
 
-function renderProjectCard(project: Project, base: string): string {
+function renderProjectCard(project: Project, base: string, index: number): string {
   const titleId = `project-${project.slug}-title`;
   const categoryLabel = PROJECT_CATEGORY_LABELS[project.category];
   const featured = project.featured
@@ -312,12 +347,13 @@ function renderProjectCard(project: Project, base: string): string {
     class: project.featured ? 'project-card project-card--featured' : 'project-card',
     id: `progetto-${project.slug}`,
     'data-project': project.slug,
+    'data-project-card': project.slug,
     'data-category': project.category,
     'aria-labelledby': titleId,
   });
 
   return `<article${attributes}>
-            ${renderProjectVisual(project, base)}
+            ${renderProjectVisual(project, base, index)}
             <div class="project-card__body">
               <div class="project-card__topline">
                 <p class="project-card__meta">
@@ -330,16 +366,17 @@ function renderProjectCard(project: Project, base: string): string {
               <h3 class="project-card__title" id="${titleId}">${escapeHtml(project.title)}</h3>
               <p class="project-card__summary">${escapeHtml(project.summary)}</p>
               <ul class="tag-list project-card__stack" role="list" aria-label="Stack del progetto">${stack}</ul>
-              ${renderProjectLinks(project)}
+              ${renderProjectActions(project)}
             </div>
           </article>`;
 }
 
-function renderProjectVisual(project: Project, base: string): string {
+function renderProjectVisual(project: Project, base: string, index: number): string {
   const media = project.media?.[0];
+  const number = `<span class="project-card__number" aria-hidden="true">${formatIndex(index + 1)}</span>`;
 
   if (!media) {
-    return `<figure class="project-card__visual project-card__visual--plate">${renderProjectPlate(project.category, project.slug, project.title)}</figure>`;
+    return `<figure class="project-card__visual project-card__visual--plate">${number}${renderProjectPlate(project.category, project.slug, project.title)}</figure>`;
   }
 
   if (media.type === 'image') {
@@ -352,11 +389,12 @@ function renderProjectVisual(project: Project, base: string): string {
       loading: 'lazy',
       decoding: 'async',
     });
-    return `<figure class="project-card__visual"><img${attributes}></figure>`;
+    return `<figure class="project-card__visual">${number}<img${attributes}></figure>`;
   }
 
   const attributes = renderAttributes({
     class: 'project-card__media',
+    src: resolveAssetUrl(base, media.src),
     controls: true,
     preload: media.preload,
     playsinline: true,
@@ -364,12 +402,15 @@ function renderProjectVisual(project: Project, base: string): string {
     width: media.width,
     height: media.height,
     'aria-label': media.alt,
+    'data-lazy-video': true,
   });
-  return `<figure class="project-card__visual"><video${attributes}>${escapeHtml(media.alt)}</video></figure>`;
+  return `<figure class="project-card__visual">${number}<video${attributes}>${escapeHtml(media.alt)}</video></figure>`;
 }
 
-function renderProjectLinks(project: Project): string {
-  const links: string[] = [];
+function renderProjectActions(project: Project): string {
+  const actions: string[] = [
+    `<a class="project-card__open" href="?progetto=${encodeURIComponent(project.slug)}" data-project-open="${escapeHtml(project.slug)}" aria-haspopup="dialog"><span>Apri la scheda<span class="visually-hidden"> di ${escapeHtml(project.title)}</span></span>${icons.arrowRight}</a>`,
+  ];
 
   if (project.links.live) {
     const attributes = renderAttributes({
@@ -378,7 +419,7 @@ function renderProjectLinks(project: Project): string {
       target: '_blank',
       rel: 'noopener noreferrer',
     });
-    links.push(
+    actions.push(
       `<a${attributes}>${icons.arrowUpRight}<span>Apri il progetto</span><span class="visually-hidden"> (si apre in una nuova scheda)</span></a>`,
     );
   }
@@ -390,16 +431,142 @@ function renderProjectLinks(project: Project): string {
       target: '_blank',
       rel: 'noopener noreferrer',
     });
-    links.push(
+    actions.push(
       `<a${attributes}>${icons.arrowUpRight}<span>Codice su GitHub</span><span class="visually-hidden"> (si apre in una nuova scheda)</span></a>`,
     );
   }
 
-  if (links.length === 0) {
-    return '';
+  return `<div class="project-card__actions">${actions.join('')}</div>`;
+}
+
+function renderProjectDialogs(projects: readonly Project[], base: string): string {
+  return projects.map((project) => renderProjectDialog(project, base)).join('\n');
+}
+
+function renderProjectDialog(project: Project, base: string): string {
+  const slug = project.slug;
+  const titleId = `project-dialog-${slug}-title`;
+  const categoryLabel = PROJECT_CATEGORY_LABELS[project.category];
+  const featured = project.featured
+    ? `<span class="project-dialog__featured"><span class="project-dialog__featured-dot" aria-hidden="true"></span>In evidenza</span>`
+    : '';
+  const stack = project.stack.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+
+  return `<dialog class="project-dialog" id="progetto-dialog-${slug}" data-project-dialog="${slug}" data-category="${project.category}" aria-labelledby="${titleId}" data-lenis-prevent>
+  <article class="project-dialog__surface">
+    <header class="project-dialog__header">
+      <div class="project-dialog__heading">
+        <p class="project-dialog__meta">
+          <span class="project-dialog__category">${escapeHtml(categoryLabel)}</span>
+          <span class="project-dialog__sep" aria-hidden="true">/</span>
+          <time datetime="${project.year}">${project.year}</time>
+          ${featured}
+        </p>
+        <h2 class="project-dialog__title" id="${titleId}">${escapeHtml(project.title)}</h2>
+      </div>
+      <button type="button" class="project-dialog__close" data-project-close autofocus>
+        ${icons.close}
+        <span>Chiudi<span class="visually-hidden"> la scheda di ${escapeHtml(project.title)}</span></span>
+      </button>
+    </header>
+    <div class="project-dialog__layout">
+      <div class="project-dialog__media-column">
+        ${renderProjectDialogMedia(project, base)}
+      </div>
+      <div class="project-dialog__content">
+        <p class="project-dialog__summary">${escapeHtml(project.summary)}</p>
+        <div class="project-dialog__sections">
+          <section class="project-dialog__section" aria-labelledby="project-dialog-${slug}-problem">
+            <h3 class="project-dialog__section-title" id="project-dialog-${slug}-problem">Il problema</h3>
+            <p>${escapeHtml(project.problem)}</p>
+          </section>
+          <section class="project-dialog__section" aria-labelledby="project-dialog-${slug}-solution">
+            <h3 class="project-dialog__section-title" id="project-dialog-${slug}-solution">La soluzione</h3>
+            <p>${escapeHtml(project.solution)}</p>
+          </section>
+          <section class="project-dialog__section" aria-labelledby="project-dialog-${slug}-stack">
+            <h3 class="project-dialog__section-title" id="project-dialog-${slug}-stack">Stack</h3>
+            <ul class="tag-list" role="list" aria-label="Stack del progetto">${stack}</ul>
+          </section>
+        </div>
+        ${renderProjectDialogActions(project)}
+      </div>
+    </div>
+  </article>
+</dialog>`;
+}
+
+function renderProjectDialogMedia(project: Project, base: string): string {
+  const media = project.media;
+
+  if (!media || media.length === 0) {
+    return `<figure class="project-dialog__figure">${renderProjectPlate(project.category, project.slug, project.title, 'project-dialog-plate')}</figure>`;
   }
 
-  return `<div class="project-card__links">${links.join('')}</div>`;
+  return media.map((item) => renderProjectDialogMediaItem(item, base)).join('\n        ');
+}
+
+function renderProjectDialogMediaItem(media: Media, base: string): string {
+  if (media.type === 'image') {
+    const attributes = renderAttributes({
+      class: 'project-dialog__media',
+      src: resolveAssetUrl(base, media.src),
+      alt: media.alt,
+      width: media.width,
+      height: media.height,
+      loading: 'lazy',
+      decoding: 'async',
+    });
+    return `<figure class="project-dialog__figure"><img${attributes}></figure>`;
+  }
+
+  const attributes = renderAttributes({
+    class: 'project-dialog__media',
+    src: resolveAssetUrl(base, media.src),
+    poster: resolveAssetUrl(base, media.poster),
+    width: media.width,
+    height: media.height,
+    controls: true,
+    preload: media.preload,
+    playsinline: true,
+    'aria-label': media.alt,
+    'data-lazy-video': true,
+  });
+  return `<figure class="project-dialog__figure"><video${attributes}>${escapeHtml(media.alt)}</video></figure>`;
+}
+
+function renderProjectDialogActions(project: Project): string {
+  const links: string[] = [];
+
+  if (project.links.live) {
+    const attributes = renderAttributes({
+      class: 'button button--primary',
+      href: project.links.live,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
+    links.push(
+      `<a${attributes}><span>Apri il progetto<span class="visually-hidden"> (si apre in una nuova scheda)</span></span>${icons.arrowUpRight}</a>`,
+    );
+  }
+
+  if (project.links.github) {
+    const attributes = renderAttributes({
+      class: 'button button--secondary',
+      href: project.links.github,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
+    links.push(
+      `<a${attributes}><span>Codice su GitHub<span class="visually-hidden"> (si apre in una nuova scheda)</span></span>${icons.arrowUpRight}</a>`,
+    );
+  }
+
+  if (links.length === 0) {
+    return `<div class="project-dialog__actions"><p class="project-dialog__links-note">Demo e codice non pubblici al momento.</p></div>`;
+  }
+
+  return `<div class="project-dialog__actions">${links.join('')}</div>`;
 }
 
 function getContactChannels(profile: Profile, base: string): readonly ContactChannel[] {
@@ -407,6 +574,7 @@ function getContactChannels(profile: Profile, base: string): readonly ContactCha
 
   if (profile.contacts.email) {
     channels.push({
+      id: 'email',
       label: 'Email',
       value: profile.contacts.email,
       href: `mailto:${profile.contacts.email}`,
@@ -418,6 +586,7 @@ function getContactChannels(profile: Profile, base: string): readonly ContactCha
 
   if (profile.socials.github) {
     channels.push({
+      id: 'github',
       label: 'GitHub',
       value: formatLinkLabel(profile.socials.github),
       href: profile.socials.github,
@@ -429,6 +598,7 @@ function getContactChannels(profile: Profile, base: string): readonly ContactCha
 
   if (profile.socials.linkedin) {
     channels.push({
+      id: 'linkedin',
       label: 'LinkedIn',
       value: formatLinkLabel(profile.socials.linkedin),
       href: profile.socials.linkedin,
@@ -440,6 +610,7 @@ function getContactChannels(profile: Profile, base: string): readonly ContactCha
 
   if (profile.cvUrl) {
     channels.push({
+      id: 'cv',
       label: 'Curriculum',
       value: 'Scarica il CV in PDF',
       href: resolveAssetUrl(base, profile.cvUrl),
@@ -459,21 +630,40 @@ function renderContactChannel(channel: ContactChannel): string {
     target: channel.external ? '_blank' : null,
     rel: channel.external ? 'noopener noreferrer' : null,
     download: channel.download ? true : null,
+    'data-channel': channel.id,
   });
   const newTab = channel.external
     ? '<span class="visually-hidden"> (si apre in una nuova scheda)</span>'
     : '';
   const arrow = channel.external ? icons.arrowUpRight : icons.arrowRight;
 
-  return `<li>
-                <a${attributes}>
+  return `<a${attributes}>
                   <span class="channel-link__icon" aria-hidden="true">${channel.icon}</span>
                   <span class="channel-link__text">
                     <span class="channel-link__label">${escapeHtml(channel.label)}</span>
                     <span class="channel-link__value">${escapeHtml(channel.value)}${newTab}</span>
                   </span>
                   <span class="channel-link__arrow" aria-hidden="true">${arrow}</span>
-                </a>
+                </a>`;
+}
+
+function renderContactChannelItem(channel: ContactChannel): string {
+  const link = renderContactChannel(channel);
+
+  if (channel.id !== 'email') {
+    return `<li>
+                ${link}
+              </li>`;
+  }
+
+  return `<li class="channel-row">
+                ${link}
+                <button type="button" class="copy-button" data-copy-email="${escapeHtml(channel.value)}" aria-label="Copia indirizzo email" hidden>
+                  <span class="copy-button__icon copy-button__icon--copy" aria-hidden="true">${icons.copy}</span>
+                  <span class="copy-button__icon copy-button__icon--done" aria-hidden="true">${icons.check}</span>
+                  <span class="copy-button__label" data-copy-label>Copia</span>
+                </button>
+                <span class="copy-feedback" data-copy-feedback role="status" aria-live="polite" hidden></span>
               </li>`;
 }
 
@@ -488,7 +678,7 @@ function renderContactBody(profile: Profile, base: string): string {
   const channelsMarkup =
     channels.length > 0
       ? `<ul class="channel-list" role="list">
-              ${channels.map((channel) => renderContactChannel(channel)).join('\n              ')}
+              ${channels.map((channel) => renderContactChannelItem(channel)).join('\n              ')}
             </ul>`
       : `<div class="contact-pending">
               <p class="contact-pending__title">Recapiti in arrivo</p>
