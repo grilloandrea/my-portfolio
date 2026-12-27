@@ -78,6 +78,7 @@ export class ScrollJourney {
   private readonly hasReducedOverride: boolean;
 
   private layout: AnchorLayout;
+  private syncedLayout: AnchorLayout | null = null;
   private snapshot: ScrollSnapshot;
   private lenis: Lenis | null = null;
   private lenisOff: (() => void) | null = null;
@@ -107,6 +108,7 @@ export class ScrollJourney {
 
     this.layout = this.measureLayout();
     this.snapshot = this.buildSnapshot(this.layout);
+    this.syncedLayout = this.layout;
 
     if (!this.reduced && !this.forceNative) {
       this.enableLenis();
@@ -346,21 +348,34 @@ export class ScrollJourney {
     if (this.disposed) {
       return;
     }
-    const next = this.buildSnapshot(this.layout);
+    const layout = this.layout;
     const previous = this.snapshot;
+    const scrollY = Math.min(layout.maxScroll, Math.max(0, this.readScrollY()));
+    // Hot path: se layout e scroll non sono cambiati non si alloca né si ricalcola nulla.
+    if (layout === this.syncedLayout && scrollY === previous.scrollY) {
+      return;
+    }
+    const maxScroll = layout.maxScroll;
+    const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+    const targetU = mapScrollToU(layout, scrollY);
+    const activeIndex = findActiveAnchorIndex(layout, scrollY);
+    const activeId = layout.ids[activeIndex] ?? '';
     if (
-      previous.scrollY === next.scrollY &&
-      previous.maxScroll === next.maxScroll &&
-      previous.progress === next.progress &&
-      previous.targetU === next.targetU &&
-      previous.activeId === next.activeId &&
-      previous.activeIndex === next.activeIndex
+      previous.scrollY === scrollY &&
+      previous.maxScroll === maxScroll &&
+      previous.progress === progress &&
+      previous.targetU === targetU &&
+      previous.activeId === activeId &&
+      previous.activeIndex === activeIndex
     ) {
+      this.syncedLayout = layout;
       return;
     }
 
+    this.syncedLayout = layout;
+    const next: ScrollSnapshot = { scrollY, maxScroll, progress, targetU, activeId, activeIndex };
     this.snapshot = next;
-    for (const listener of Array.from(this.listeners)) {
+    for (const listener of this.listeners) {
       if (this.disposed) {
         return;
       }
@@ -601,7 +616,7 @@ export class ScrollJourney {
     this.sync();
 
     let wantsMore = false;
-    for (const listener of Array.from(this.frameListeners)) {
+    for (const listener of this.frameListeners) {
       if (this.disposed) {
         break;
       }

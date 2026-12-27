@@ -81,7 +81,7 @@ Lo schema completo e i vincoli stanno in `src/content/types.ts` e `src/content/i
 
 - Percorso pubblico: `public/media/projects/<slug>-<variante>.webp|avif`; URL nei dati senza slash iniziale (es. `media/projects/taccuino-di-viaggio-01.webp`). Percorsi assoluti, con schema o `..` bloccano la validazione.
 - Specifica sempre `alt` non vuoto, `width` e `height` interi positivi. Preferisci WebP/AVIF ≤150 KiB, dimensioni reali.
-- Video solo se utile: `type: 'video'`, `poster` relativo, `preload: 'none'`, avvio esplicito, nessun autoplay; in card e dialogo il video non parte da solo e non viene scaricato finché non lo si avvia.
+- Video solo se utile: `type: 'video'`, `poster` relativo, `preload: 'none'`, avvio esplicito, nessun autoplay; in card e dialogo il video non parte da solo e non viene scaricato finché non lo si avvia. Nei dialoghi chiusi media e poster non hanno `src`/`poster` ma `data-lazy-src`/`data-lazy-poster` e vengono idratati all'apertura; nelle card il solo poster è differito finché la card si avvicina al viewport.
 - Placeholder: SVG editoriali originali e locali, non screenshot finti di prodotti. `media[0]` è l’anteprima della card; il dialogo mostra tutte le voci.
 
 ## Dialoghi, filtri e contatti

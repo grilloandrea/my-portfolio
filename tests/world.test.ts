@@ -740,6 +740,49 @@ describe('atmosfera e mondo', () => {
     low.scope.dispose();
   });
 
+  it('applica il tier a runtime a scatter e nuvole senza ricreare il mondo', () => {
+    const { scope, world } = buildWorld(route, 'high');
+    const worldTriangles = (): number => {
+      let triangles = 0;
+      world.group.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          triangles += meshTriangles(object);
+        }
+      });
+      return triangles;
+    };
+    const canopy = findMesh(world.group, 'scatter-canopy') as THREE.InstancedMesh;
+    const grass = findMesh(world.group, 'scatter-grass') as THREE.InstancedMesh;
+    const clouds = findMesh(world.group, 'ambient-clouds') as THREE.InstancedMesh;
+    expect(canopy.count).toBe(SCATTER_BUDGETS.high.trees);
+    expect(clouds.count).toBe(world.cloudCount);
+    const highTriangles = worldTriangles();
+
+    world.setTier('medium');
+    expect(canopy.count).toBe(SCATTER_BUDGETS.medium.trees);
+    expect(grass.count).toBe(SCATTER_BUDGETS.medium.grass);
+    expect(clouds.count).toBeLessThanOrEqual(AMBIENT.cloudBudgets.medium);
+    expect(world.cloudCount).toBe(clouds.count);
+    const mediumTriangles = worldTriangles();
+    expect(mediumTriangles).toBeLessThan(highTriangles);
+
+    world.setTier('low');
+    expect(canopy.count).toBe(SCATTER_BUDGETS.low.trees);
+    expect(grass.count).toBe(SCATTER_BUDGETS.low.grass);
+    expect(clouds.count).toBeLessThanOrEqual(AMBIENT.cloudBudgets.low);
+    expect(world.cloudCount).toBe(clouds.count);
+    const lowTriangles = worldTriangles();
+    expect(lowTriangles).toBeLessThan(mediumTriangles);
+
+    // Risalita al tier alto: stesse istanze e stessi triangoli di partenza.
+    world.setTier('high');
+    expect(canopy.count).toBe(SCATTER_BUDGETS.high.trees);
+    expect(grass.count).toBe(SCATTER_BUDGETS.high.grass);
+    expect(clouds.count).toBe(world.cloudCount);
+    expect(worldTriangles()).toBe(highTriangles);
+    scope.dispose();
+  });
+
   it('createAmbient da solo gestisce orologio, target di vento e seed alternativo', () => {
     const scope = new ResourceScope();
     const received: number[] = [];

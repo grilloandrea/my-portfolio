@@ -1,5 +1,12 @@
 export type QualityTier = 'high' | 'medium' | 'low';
 
+/** Budget del pool di polvere per tier: capacità fissa, 0 = polvere assente. */
+export const DUST_BUDGETS: Readonly<Record<QualityTier, number>> = {
+  high: 26,
+  medium: 18,
+  low: 0,
+};
+
 export interface QualityProfile {
   readonly tier: QualityTier;
   readonly maxPixelRatio: number;
@@ -8,9 +15,15 @@ export interface QualityProfile {
   readonly shadowMapSize: number;
   readonly terrainCellSize: number;
   readonly terrainMaxSegments: number;
+  readonly dustCapacity: number;
 }
 
-/** Profili iniziali; la riduzione adattiva con isteresi arriva nel #11. */
+/**
+ * Profili qualità: il tier alto resta quello artistico di riferimento (DPR 1.75,
+ * ombre 2048, scatter e nuvole piene). Medio e basso alleggeriscono DPR, ombre,
+ * celle del terreno, scatter, nuvole e polvere; l'adattamento runtime può solo
+ * scendere dal tier iniziale (vedi `adaptiveQuality.ts`).
+ */
 export const QUALITY_PROFILES: Readonly<Record<QualityTier, QualityProfile>> = {
   high: {
     tier: 'high',
@@ -20,6 +33,7 @@ export const QUALITY_PROFILES: Readonly<Record<QualityTier, QualityProfile>> = {
     shadowMapSize: 2048,
     terrainCellSize: 2.6,
     terrainMaxSegments: 128,
+    dustCapacity: DUST_BUDGETS.high,
   },
   medium: {
     tier: 'medium',
@@ -29,6 +43,7 @@ export const QUALITY_PROFILES: Readonly<Record<QualityTier, QualityProfile>> = {
     shadowMapSize: 1024,
     terrainCellSize: 3.2,
     terrainMaxSegments: 104,
+    dustCapacity: DUST_BUDGETS.medium,
   },
   low: {
     tier: 'low',
@@ -38,6 +53,7 @@ export const QUALITY_PROFILES: Readonly<Record<QualityTier, QualityProfile>> = {
     shadowMapSize: 0,
     terrainCellSize: 4,
     terrainMaxSegments: 80,
+    dustCapacity: DUST_BUDGETS.low,
   },
 };
 
@@ -95,6 +111,12 @@ export function selectQuality(signals: QualitySignals): QualityProfile {
   return QUALITY_PROFILES.high;
 }
 
-export function resolveInitialQuality(): QualityProfile {
-  return selectQuality(readQualitySignals());
+export interface ResolveQualityOptions {
+  /** Caricamento 3D esplicito (Save-Data): il consenso dell'utente supera il risparmio dati. */
+  readonly ignoreSaveData?: boolean;
+}
+
+export function resolveInitialQuality(options: ResolveQualityOptions = {}): QualityProfile {
+  const signals = readQualitySignals();
+  return selectQuality(options.ignoreSaveData ? { ...signals, saveData: false } : signals);
 }

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import type { DriveFrame } from '../../drive/DriveSource.ts';
 import { CAR_SPEC } from '../car/createCar.ts';
-import type { QualityProfile } from '../quality.ts';
+import { DUST_BUDGETS, type QualityProfile, type QualityTier } from '../quality.ts';
 import type { ResourceScope } from '../resources.ts';
 import { ROAD } from './road.ts';
 
-/** Parametri del pool di polvere: capacità fissa, soglia di velocità e vita breve. */
+export { DUST_BUDGETS };
+
+/** Parametri del pool di polvere: capacità massima (tier alto), soglia di velocità e vita breve. */
 export const DUST = {
-  capacity: 26,
+  capacity: DUST_BUDGETS.high,
   /** Sotto questa velocità (unità/s, in valore assoluto) non viene emessa polvere. */
   minSpeed: 2.2,
   /** Velocità a cui il ritmo di emissione satura. */
@@ -50,11 +52,16 @@ export interface DustOptions {
 export interface DustSystem {
   /** Mesh pooled (`null` in qualità bassa): 1 draw call quando ci sono puff attivi. */
   readonly mesh: THREE.InstancedMesh | null;
+  /** Capacità allocata per il tier iniziale (0 in qualità bassa). */
   readonly capacity: number;
+  /** Limite di puff attivi corrente (cambia con `setTier`). */
+  readonly budget: number;
   readonly activeCount: number;
   readonly isSettled: boolean;
   /** Aggiorna il pool; ritorna true se restano puff attivi (servono altri frame). */
   update(frame: DriveFrame, deltaSeconds: number, snap?: boolean): boolean;
+  /** Cambia il budget runtime (adattamento qualità): 0 svuota e spegne il pool. */
+  setTier(tier: QualityTier): void;
   clear(): void;
 }
 
@@ -85,6 +92,9 @@ function createDisabledDust(): DustSystem {
   return {
     mesh: null,
     capacity: 0,
+    get budget(): number {
+      return 0;
+    },
     get activeCount(): number {
       return 0;
     },
@@ -94,6 +104,9 @@ function createDisabledDust(): DustSystem {
     update(): boolean {
       return false;
     },
+    setTier(): void {
+      // Nessun pool allocato in qualità bassa.
+    },
     clear(): void {
       // Nessun pool allocato in qualità bassa.
     },
@@ -101,17 +114,19 @@ function createDisabledDust(): DustSystem {
 }
 
 /**
- * Polvere pooled dietro le ruote: `InstancedMesh` con capacità fissa e nessuna
- * allocazione per frame. Viene emessa solo oltre `DUST.minSpeed`, da zero puff
- * in qualità bassa o con reduced motion, e si esaurisce da sola a veicolo fermo
- * così il loop RAF può fermarsi.
+ * Polvere pooled dietro le ruote: `InstancedMesh` con capacità fissa per tier
+ * (26 alto, 18 medio, 0 basso) e nessuna allocazione per frame. Viene emessa
+ * solo oltre `DUST.minSpeed`, da zero puff in qualità bassa o con reduced motion,
+ * e si esaurisce da sola a veicolo fermo così il loop RAF può fermarsi.
  */
 export function createDust(options: DustOptions): DustSystem {
-  if (options.quality.tier === 'low') {
+  const initialBudget = DUST_BUDGETS[options.quality.tier];
+  if (initialBudget <= 0) {
     return createDisabledDust();
   }
 
   const { scope } = options;
+  let budget = initialBudget;
   const geometry = scope.add(new THREE.IcosahedronGeometry(1, 1));
   const material = scope.add(
     new THREE.MeshStandardMaterial({
@@ -124,7 +139,7 @@ export function createDust(options: DustOptions): DustSystem {
       depthWrite: false,
     }),
   );
-  const mesh = new THREE.InstancedMesh(geometry, material, DUST.capacity);
+  const mesh = new THREE.InstancedMesh(geometry, material, initialBudget);
   scope.add(mesh);
   mesh.name = 'dust';
   mesh.count = 0;
@@ -136,7 +151,7 @@ export function createDust(options: DustOptions): DustSystem {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
   const palette = DUST_PALETTE.map((hex) => new THREE.Color(hex));
-  for (let index = 0; index < DUST.capacity; index += 1) {
+  for (let index = 0; index < initialBudget; index += 1) {
     const color = palette[index % palette.length];
     if (color) {
       mesh.setColorAt(index, color);
@@ -147,7 +162,7 @@ export function createDust(options: DustOptions): DustSystem {
   }
 
   // Pool fisso: i puff vivi occupano sempre i primi `count` slot.
-  const particles: DustParticle[] = Array.from({ length: DUST.capacity }, () => ({
+  const particles: DustParticle[] = Array.from({ length: initialBudget }, () => ({
     position: new THREE.Vector3(),
     velocity: new THREE.Vector3(),
     age: 0,
@@ -261,9 +276,28 @@ export function createDust(options: DustOptions): DustSystem {
     mesh.instanceMatrix.needsUpdate = true;
   };
 
+  const setTier = (tier: QualityTier): void => {
+    const next = Math.min(DUST_BUDGETS[tier], initialBudget);
+    if (next === budget) {
+      return;
+    }
+    budget = next;
+    if (budget <= 0) {
+      clear();
+    } else if (count > budget) {
+      count = budget;
+      mesh.count = count;
+      mesh.visible = count > 0;
+    }
+  };
+
   return {
     mesh,
-    capacity: DUST.capacity,
+    capacity: initialBudget,
+
+    get budget(): number {
+      return budget;
+    },
 
     get activeCount(): number {
       return count;
@@ -274,7 +308,7 @@ export function createDust(options: DustOptions): DustSystem {
     },
 
     update(frame: DriveFrame, deltaSeconds: number, snap = false): boolean {
-      if (snap || options.reducedMotion?.()) {
+      if (snap || options.reducedMotion?.() || budget <= 0) {
         clear();
         return false;
       }
@@ -323,11 +357,11 @@ export function createDust(options: DustOptions): DustSystem {
           accumulator = Math.min(DUST.maxAccumulator, accumulator + rate * dt);
           const moveDirection: 1 | -1 = speed >= 0 ? 1 : -1;
 
-          while (accumulator >= 1 && count < DUST.capacity) {
+          while (accumulator >= 1 && count < budget) {
             accumulator -= 1;
             emit(frame, moveDirection, absSpeed);
           }
-          if (count >= DUST.capacity) {
+          if (count >= budget) {
             accumulator = Math.min(accumulator, 0.99);
           }
         } else {
@@ -345,6 +379,7 @@ export function createDust(options: DustOptions): DustSystem {
       return true;
     },
 
+    setTier,
     clear,
   };
 }

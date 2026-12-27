@@ -1,4 +1,5 @@
 import type { ScrollJourney } from '../scroll/ScrollJourney.ts';
+import { hydrateLazyElement } from './lazyMedia.ts';
 import { initProjectDialogs, type ProjectDialogsHandle } from './projectDialog.ts';
 
 export interface EnhancementsOptions {
@@ -129,6 +130,48 @@ function initProjectFilters(doc: Document): () => void {
     if (count) {
       count.textContent = defaultCountText;
     }
+  };
+}
+
+/**
+ * Poster e media delle card (fuori dai dialoghi) vengono idratati solo quando la
+ * card si avvicina al viewport (rootMargin 300px); senza IntersectionObserver
+ * si idratano subito. I dialoghi chiusi restano invece senza richieste finché
+ * non vengono aperti da `projectDialog.ts`.
+ */
+function initLazyCardMedia(doc: Document, win: Window): () => void {
+  const targets = Array.from(
+    doc.querySelectorAll<HTMLElement>('[data-lazy-src], [data-lazy-poster]'),
+  ).filter((element) => element.closest('dialog[data-project-dialog]') === null);
+  if (targets.length === 0) {
+    return () => undefined;
+  }
+  const Observer = (win as Window & typeof globalThis).IntersectionObserver;
+  if (typeof Observer !== 'function') {
+    for (const target of targets) {
+      hydrateLazyElement(target);
+    }
+    return () => undefined;
+  }
+  const observer = new Observer(
+    (entries: IntersectionObserverEntry[]) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) {
+          continue;
+        }
+        observer.unobserve(entry.target);
+        if (entry.target instanceof HTMLElement) {
+          hydrateLazyElement(entry.target);
+        }
+      }
+    },
+    { rootMargin: '300px 0px' },
+  );
+  for (const target of targets) {
+    observer.observe(target);
+  }
+  return () => {
+    observer.disconnect();
   };
 }
 
@@ -290,6 +333,7 @@ export function initEnhancements(options: EnhancementsOptions = {}): Enhancement
   const win = options.win ?? doc.defaultView ?? window;
   const cleanupFilters = initProjectFilters(doc);
   const cleanupCopy = initCopyEmail(doc, win);
+  const cleanupLazyMedia = initLazyCardMedia(doc, win);
   const dialogs = initProjectDialogs({ journey: options.journey ?? null, doc, win });
   let disposed = false;
 
@@ -301,6 +345,7 @@ export function initEnhancements(options: EnhancementsOptions = {}): Enhancement
       }
       disposed = true;
       dialogs.dispose();
+      cleanupLazyMedia();
       cleanupCopy();
       cleanupFilters();
     },

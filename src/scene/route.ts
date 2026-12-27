@@ -62,6 +62,15 @@ export interface RouteSample {
   readonly progress: number;
 }
 
+/** Bersaglio mutabile per il campionamento senza allocazioni (`writeSampleAt`). */
+export interface RouteSampleTarget {
+  position: THREE.Vector3;
+  tangent: THREE.Vector3;
+  right: THREE.Vector3;
+  distance: number;
+  progress: number;
+}
+
 export interface JourneyRoute {
   readonly curve: THREE.CatmullRomCurve3;
   readonly length: number;
@@ -71,6 +80,8 @@ export interface JourneyRoute {
   readonly bounds: RouteBounds;
   readonly extension: { readonly entry: number; readonly exit: number };
   sampleAt(progress: number): RouteSample;
+  /** Scrive lo stesso campione di `sampleAt` in `target` senza allocare (hot path del drive). */
+  writeSampleAt(progress: number, target: RouteSampleTarget): void;
   sampleAtDistance(distance: number): RouteSample;
   getStop(id: string): RouteStopFrame | undefined;
 }
@@ -291,14 +302,52 @@ export function buildRoute(stops: readonly JourneyStop[]): JourneyRoute {
   const seed = stops.reduce((total, stop) => total + stop.scene.seed, 0);
   const stopById = new Map(stopsFrames.map((frame) => [frame.id, frame]));
 
-  const sampleAt = (progress: number): RouteSample => {
+  // Stessi scratch di `Curve#getTangent`: il drive campiona ogni frame senza allocare.
+  const samplePoint = new THREE.Vector3();
+  const sampleBefore = new THREE.Vector3();
+  const sampleAfter = new THREE.Vector3();
+
+  const writeSampleAt = (progress: number, target: RouteSampleTarget): void => {
     const clamped = THREE.MathUtils.clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
-    return createSample(
-      curve.getPointAt(clamped),
-      curve.getTangentAt(clamped),
-      clamped * length,
-      clamped,
-    );
+    const t = curve.getUtoTmapping(clamped);
+    let t1 = t - 0.0001;
+    let t2 = t + 0.0001;
+    if (t1 < 0) t1 = 0;
+    if (t2 > 1) t2 = 1;
+    curve.getPoint(t, samplePoint);
+    curve.getPoint(t1, sampleBefore);
+    curve.getPoint(t2, sampleAfter);
+
+    target.position.copy(samplePoint);
+    target.tangent.copy(sampleAfter).sub(sampleBefore).normalize();
+    const forward = target.tangent;
+    const forwardLengthSq = forward.lengthSq();
+    if (!Number.isFinite(forwardLengthSq) || forwardLengthSq < EPSILON) {
+      forward.set(0, 0, -1);
+    } else {
+      forward.normalize();
+    }
+    const right = target.right;
+    right.set(-forward.z, 0, forward.x);
+    if (right.lengthSq() < EPSILON) {
+      right.set(1, 0, 0);
+    } else {
+      right.normalize();
+    }
+    target.distance = clamped * length;
+    target.progress = clamped;
+  };
+
+  const sampleAt = (progress: number): RouteSample => {
+    const target: RouteSampleTarget = {
+      position: new THREE.Vector3(),
+      tangent: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      distance: 0,
+      progress: 0,
+    };
+    writeSampleAt(progress, target);
+    return target;
   };
 
   const sampleAtDistance = (distance: number): RouteSample => {
@@ -356,6 +405,7 @@ export function buildRoute(stops: readonly JourneyStop[]): JourneyRoute {
     bounds,
     extension: { entry, exit },
     sampleAt,
+    writeSampleAt,
     sampleAtDistance,
     getStop: (id: string) => stopById.get(id),
   };

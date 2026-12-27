@@ -2,7 +2,7 @@
 
 Portfolio personale con un diorama 3D low-poly guidato dallo scroll: un camper compatto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti), tra piazzole, landmark, boschi, rocce/nuvole e polvere. I testi restano HTML accessibile e leggibile anche senza WebGL.
 
-**Stato:** #10 completato — percorso 3D completo (tag `v0.1.0`), progetti navigabili con dialoghi accessibili e deep link, più motion UI tattile: token unici per durate/easing, reveal una tantum con WAAPI, micro-interazioni hover/pressed e sottolineature, transizioni dialogo, target ≥44px, focus rifinito, stati vuoti filtri e `prefers-reduced-motion` rispettato anche ai cambi live. Prossimo: #11 performance adattiva e resilienza WebGL.
+**Stato:** #11 completato — percorso 3D completo (tag `v0.1.0`), progetti con dialoghi accessibili/deep link, motion UI tattile, più performance adattiva e resilienza WebGL: tre tier qualità (DPR/ombre/scatter/nuvole/polvere) con riduzione basata sul frame time e isteresi, hot path senza allocazioni, vendor Three separato e cacheabile, media lazy idratati solo all'apertura o vicino al viewport, fallback immediato su contesto perso/import fallito con ripristino, Save-Data con Tavola 01 e caricamento 3D esplicito, HUD solo in sviluppo con `?debug=1`. Prossimo: #12 test E2E, axe, Lighthouse e CI.
 
 ## Requisiti
 
@@ -40,15 +40,15 @@ AGENTS.md              entrypoint e regole per agenti
 docs/                  architettura, arte, contenuti, stato
 src/main.ts            entry client: font, stili, scroll engine, scena lazy
 src/content/           dati tipizzati, validazione, placeholder
-src/ui/                renderStatic, asset SVG, navigazione, barra avanzamento, enhance, projectDialog, motion
+src/ui/                renderStatic, asset SVG, navigazione, barra avanzamento, enhance, projectDialog, motion, lazyMedia
 src/scroll/            ancore pure, ScrollJourney (Lenis + loop RAF unico)
 src/drive/             DriveSource e ScrollDriveSource
 src/styles/            token, base, layout responsive, componenti, motion
-src/scene/             route, renderer, camera cinematografica, camper, mondo (strada, terreno, scatter, landmark, atmosfera, polvere)
+src/scene/             route, renderer, camera, qualità adattiva, HUD dev, camper, mondo (strada, terreno, scatter, landmark, atmosfera, polvere)
 src/config.ts          base URL, assetUrl, costanti sito
 index.html             template con segnaposto per il prerender
-vite.config.ts         alias "@", plugin prerender, config Vitest
-tests/                 unit contenuti, prerender, deep link, motion, route, ancore, drive, camera, camper, polvere, mondo
+vite.config.ts         alias "@", plugin prerender, split chunk three, config Vitest
+tests/                 unit contenuti, prerender, deep link, media lazy, motion, qualità/adattamento, route, ancore, drive, camera, camper, polvere, mondo
 ```
 
 La struttura completa prevista (test E2E, deploy) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

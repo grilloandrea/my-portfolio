@@ -33,6 +33,8 @@ describe('renderStatic', () => {
     expect(html).toContain('data-scene-host');
     expect(html).toContain('<canvas class="scene-host__canvas" data-scene-canvas></canvas>');
     expect(html).toContain('data-scene-fallback');
+    expect(html).toContain('data-scene-load hidden');
+    expect(html).toContain('Carica la scena 3D');
     expect(html).toContain('<header class="site-header"');
     expect(html).toContain('<main class="portfolio" id="contenuto" tabindex="-1">');
     expect(html).toContain('<footer class="site-footer">');
@@ -175,12 +177,18 @@ describe('renderStatic', () => {
     const html = renderStatic(rich, { base: '/my-portfolio/', year: 2026 });
     const dialog = getDialog(html, 'taccuino-di-viaggio');
 
-    expect(dialog).toContain('src="/my-portfolio/media/projects/taccuino-01.webp"');
+    // Card: la prima voce immagine resta un <img> nativo lazy con src reale.
+    expect(html).toContain('src="/my-portfolio/media/projects/taccuino-01.webp"');
+    expect(dialog).toContain('data-lazy-src="/my-portfolio/media/projects/taccuino-01.webp"');
     expect(dialog).toContain('loading="lazy"');
     expect(dialog).toContain('decoding="async"');
     expect(dialog).toContain('alt="Mappa del taccuino"');
-    expect(dialog).toContain('src="/my-portfolio/media/projects/taccuino-demo.mp4"');
-    expect(dialog).toContain('poster="/my-portfolio/media/projects/taccuino-poster.webp"');
+    expect(dialog).toContain('data-lazy-src="/my-portfolio/media/projects/taccuino-demo.mp4"');
+    expect(dialog).toContain(
+      'data-lazy-poster="/my-portfolio/media/projects/taccuino-poster.webp"',
+    );
+    expect(dialog).not.toMatch(/<img[^>]*\ssrc=/);
+    expect(dialog).not.toMatch(/<video[^>]*\s(src|poster)=/);
     expect(dialog).toContain('preload="none"');
     expect(dialog).toContain('controls');
     expect(dialog).toContain('data-lazy-video');
@@ -228,7 +236,8 @@ describe('renderStatic', () => {
       )?.[0] ?? '';
     expect(cardRegion).toContain('<video class="project-card__media"');
     expect(cardRegion).toContain('src="/media/projects/taccuino-demo.mp4"');
-    expect(cardRegion).toContain('poster="/media/projects/taccuino-poster.webp"');
+    expect(cardRegion).toContain('data-lazy-poster="/media/projects/taccuino-poster.webp"');
+    expect(cardRegion).not.toMatch(/<video[^>]*\sposter=/);
     expect(cardRegion).toContain('preload="none"');
     expect(cardRegion).toContain('controls');
     expect(cardRegion).toContain('data-lazy-video');

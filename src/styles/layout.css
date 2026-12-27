@@ -82,6 +82,17 @@
   opacity: 0;
 }
 
+/* Contesto perso o fallback: il canvas sparisce subito e la Tavola 01 resta visibile, senza flash neri. */
+.scene-host[data-scene-state='fallback'] .scene-host__canvas {
+  opacity: 0;
+  transition: none;
+}
+
+.scene-host[data-scene-state='fallback'] .scene-host__art {
+  opacity: 1;
+  transition: none;
+}
+
 .scene-host__caption {
   display: none;
 }

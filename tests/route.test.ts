@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { stops } from '@/content/journey';
 import type { JourneyStop, RouteHint } from '@/content/types';
 import { buildRoute, ROUTE_DEFAULTS, type RouteSample } from '@/scene/route';
@@ -280,6 +281,35 @@ describe('buildRoute', () => {
       const current = samples[index]!;
       expect(current.position.distanceTo(previous.position)).toBeGreaterThan(0);
     }
+  });
+
+  it('writeSampleAt scrive in un bersaglio riusabile gli stessi campioni di sampleAt', () => {
+    const route = buildRoute(stops);
+    const target = {
+      position: new THREE.Vector3(),
+      tangent: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      distance: 0,
+      progress: 0,
+    };
+
+    for (const raw of [0, 0.137, 0.5, 0.7321, 1, -2, 4, Number.NaN]) {
+      const expected = route.sampleAt(raw);
+      route.writeSampleAt(raw, target);
+      expect(target.position.distanceTo(expected.position)).toBeLessThan(1e-12);
+      expect(target.tangent.distanceTo(expected.tangent)).toBeLessThan(1e-12);
+      expect(target.right.distanceTo(expected.right)).toBeLessThan(1e-12);
+      expect(target.distance).toBeCloseTo(expected.distance, 12);
+      expect(target.progress).toBeCloseTo(expected.progress, 12);
+      expect(Number.isFinite(target.position.x + target.tangent.y + target.right.z)).toBe(true);
+    }
+
+    // Stesso oggetto mutato: nessuna nuova allocazione lato chiamante.
+    const before = target.position;
+    route.writeSampleAt(0.25, target);
+    expect(target.position).toBe(before);
+    route.writeSampleAt(0.75, target);
+    expect(target.position).toBe(before);
   });
 
   it('è deterministica e non dipende dai seed delle tappe per la geometria', () => {

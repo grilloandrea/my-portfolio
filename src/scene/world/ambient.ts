@@ -36,6 +36,7 @@ export interface WindTarget {
 
 export interface AmbientSystem {
   readonly group: THREE.Group;
+  /** Nuvole disegnate nel tier corrente (≤ capacità generata). */
   readonly cloudCount: number;
   /** Tempo del vento in secondi (0 a riposo o in reduced motion). */
   readonly time: number;
@@ -47,6 +48,8 @@ export interface AmbientSystem {
    * Restituisce true se servono altri frame.
    */
   update(deltaSeconds: number, snap?: boolean, motionActive?: boolean): boolean;
+  /** Riduce o ripristina le nuvole disegnate in base al tier (adattamento runtime). */
+  setTier(tier: QualityTier): void;
 }
 
 export interface CreateAmbientOptions {
@@ -231,10 +234,10 @@ export function createAmbient(options: CreateAmbientOptions): AmbientSystem {
       flatShading: true,
     }),
   );
-  const cloudCount = clouds.length;
-  const cloudMesh = new THREE.InstancedMesh(geometry, material, Math.max(1, cloudCount));
+  const generatedCount = clouds.length;
+  const cloudMesh = new THREE.InstancedMesh(geometry, material, Math.max(1, generatedCount));
   cloudMesh.name = 'ambient-clouds';
-  cloudMesh.count = cloudCount;
+  cloudMesh.count = Math.min(AMBIENT.cloudBudgets[quality.tier], generatedCount);
   cloudMesh.castShadow = false;
   cloudMesh.receiveShadow = false;
   cloudMesh.frustumCulled = false;
@@ -243,7 +246,7 @@ export function createAmbient(options: CreateAmbientOptions): AmbientSystem {
 
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  for (let index = 0; index < cloudCount; index += 1) {
+  for (let index = 0; index < generatedCount; index += 1) {
     cloudMesh.setColorAt(
       index,
       color.set(CLOUD_COLORS[index % CLOUD_COLORS.length] ?? CLOUD_COLORS[0]),
@@ -254,7 +257,8 @@ export function createAmbient(options: CreateAmbientOptions): AmbientSystem {
   }
 
   const writeClouds = (time: number): void => {
-    for (let index = 0; index < cloudCount; index += 1) {
+    // Scrive tutte le nuvole generate: se il tier risale, le matrici sono già pronte.
+    for (let index = 0; index < generatedCount; index += 1) {
       const cloud = clouds[index];
       if (!cloud) {
         continue;
@@ -300,7 +304,9 @@ export function createAmbient(options: CreateAmbientOptions): AmbientSystem {
       return group;
     })(),
 
-    cloudCount,
+    get cloudCount(): number {
+      return cloudMesh.count;
+    },
 
     get time(): number {
       return time;
@@ -308,6 +314,10 @@ export function createAmbient(options: CreateAmbientOptions): AmbientSystem {
 
     get isSettled(): boolean {
       return hold <= 0;
+    },
+
+    setTier(tier: QualityTier): void {
+      cloudMesh.count = Math.min(AMBIENT.cloudBudgets[tier], generatedCount);
     },
 
     update(deltaSeconds: number, snap = false, motionActive = false): boolean {

@@ -6,7 +6,7 @@ import { CAR_SPEC } from '@/scene/car/createCar';
 import { QUALITY_PROFILES } from '@/scene/quality';
 import { ResourceScope } from '@/scene/resources';
 import { buildRoute, type JourneyRoute } from '@/scene/route';
-import { createDust, DUST, type DustSystem } from '@/scene/world/dust';
+import { createDust, DUST, DUST_BUDGETS, type DustSystem } from '@/scene/world/dust';
 import { ROAD } from '@/scene/world/road';
 
 const route = buildRoute(stops);
@@ -219,6 +219,50 @@ describe('createDust', () => {
     dust.clear();
     expect(dust.activeCount).toBe(0);
     expect(dust.mesh?.count).toBe(0);
+    scope.dispose();
+  });
+
+  it('differenzia la capacità per tier e applica il budget runtime con setTier', () => {
+    const scope = new ResourceScope();
+    const medium = createDust({ seed: 17, quality: QUALITY_PROFILES.medium, scope });
+    expect(medium.mesh).not.toBeNull();
+    expect(medium.capacity).toBe(DUST_BUDGETS.medium);
+    expect(medium.capacity).toBeLessThan(DUST.capacity);
+    expect(medium.budget).toBe(DUST_BUDGETS.medium);
+
+    const fast = makeFrame(route, 40);
+    run(medium, fast, 1.5);
+    expect(medium.activeCount).toBeGreaterThan(0);
+    expect(medium.activeCount).toBeLessThanOrEqual(DUST_BUDGETS.medium);
+
+    // Tier basso a runtime: pool svuotato, nessuna emissione, mesh nascosta.
+    medium.setTier('low');
+    expect(medium.budget).toBe(0);
+    expect(medium.activeCount).toBe(0);
+    expect(medium.mesh?.visible).toBe(false);
+    for (let index = 0; index < 60; index += 1) {
+      expect(medium.update(fast, STEP)).toBe(false);
+    }
+    expect(medium.activeCount).toBe(0);
+
+    // Ritorno al tier medio: il pool riparte entro la capacità allocata.
+    medium.setTier('medium');
+    expect(medium.budget).toBe(DUST_BUDGETS.medium);
+    run(medium, fast, 1.5);
+    expect(medium.activeCount).toBeGreaterThan(0);
+    expect(medium.activeCount).toBeLessThanOrEqual(DUST_BUDGETS.medium);
+
+    // Un tier più alto del capacità allocata non la supera (ceiling iniziale).
+    medium.setTier('high');
+    expect(medium.budget).toBe(DUST_BUDGETS.medium);
+    expect(medium.capacity).toBe(DUST_BUDGETS.medium);
+
+    // Il sistema disabilitato (tier basso iniziale) ignora setTier.
+    const disabled = createDust({ seed: 19, quality: QUALITY_PROFILES.low, scope });
+    disabled.setTier('high');
+    expect(disabled.capacity).toBe(0);
+    expect(disabled.budget).toBe(0);
+    expect(disabled.mesh).toBeNull();
     scope.dispose();
   });
 

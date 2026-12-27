@@ -23,10 +23,17 @@ export function initNavigation(journey: ScrollJourney, doc: Document = document)
   const navLinks = Array.from(doc.querySelectorAll<HTMLAnchorElement>(NAV_LINK_SELECTOR));
   const borrowedTabIndex = new Set<HTMLElement>();
   let disposed = false;
+  let lastActiveId: string | null = null;
 
   const setActive = (activeId: string): void => {
+    // Lo snapshot cambia a ogni frame di scroll: il DOM del menu si tocca solo al cambio tappa.
+    if (activeId === lastActiveId) {
+      return;
+    }
+    lastActiveId = activeId;
+    const activeHref = activeId === '' ? null : `#${activeId}`;
     for (const link of navLinks) {
-      if (activeId !== '' && link.getAttribute('href') === `#${activeId}`) {
+      if (activeHref !== null && link.getAttribute('href') === activeHref) {
         link.setAttribute(CURRENT_ATTRIBUTE, CURRENT_VALUE);
       } else if (link.hasAttribute(CURRENT_ATTRIBUTE)) {
         link.removeAttribute(CURRENT_ATTRIBUTE);

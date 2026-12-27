@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { JourneyRoute } from '../scene/route.ts';
+import type { JourneyRoute, RouteSampleTarget } from '../scene/route.ts';
 import type { DriveFrame, DriveSource } from './DriveSource.ts';
 
 /** Taratura dello smorzamento e delle soglie di aggancio del drive. */
@@ -59,6 +59,14 @@ export class ScrollDriveSource implements DriveSource {
   private readonly reducedMotion: () => boolean;
   private readonly omega: number;
   private readonly frame: DriveFrame;
+  /** Bersaglio riusabile del campionamento: nessuna allocazione per frame. */
+  private readonly sample: RouteSampleTarget = {
+    position: new THREE.Vector3(),
+    tangent: new THREE.Vector3(),
+    right: new THREE.Vector3(),
+    distance: 0,
+    progress: 0,
+  };
 
   private progress: number;
   private velocity = 0;
@@ -146,7 +154,7 @@ export class ScrollDriveSource implements DriveSource {
       }
     }
 
-    const sample = this.route.sampleAt(this.progress);
+    const sample = this.sampleAtProgress();
     const heading = readHeading(sample.tangent);
 
     // Accelerazione analitica dello smorzatore critico: -2ωv - ω²(dx), smorzata sul frame.
@@ -197,8 +205,13 @@ export class ScrollDriveSource implements DriveSource {
     return Number.isFinite(raw) ? clamp01(raw) : 0;
   }
 
+  private sampleAtProgress(): RouteSampleTarget {
+    this.route.writeSampleAt(this.progress, this.sample);
+    return this.sample;
+  }
+
   private writePose(): void {
-    const sample = this.route.sampleAt(this.progress);
+    const sample = this.sampleAtProgress();
     this.heading = readHeading(sample.tangent);
     this.frame.position.copy(sample.position);
     this.frame.forward.copy(sample.tangent);

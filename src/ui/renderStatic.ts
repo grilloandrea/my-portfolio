@@ -219,6 +219,7 @@ function renderHeroBody(profile: Profile): string {
         <div class="hero__actions" data-reveal>
           <a class="button button--primary" href="#projects"><span>Esplora i progetti</span>${icons.arrowDown}</a>
           <a class="button button--secondary" href="#about"><span>Il mio metodo</span>${icons.arrowRight}</a>
+          <button type="button" class="button button--secondary" data-scene-load hidden><span>Carica la scena 3D</span>${icons.compass}</button>
         </div>
         <p class="hero__cue" aria-hidden="true"><span class="hero__cue-track"><span class="hero__cue-dot"></span></span>Scorri lungo il percorso</p>
       </div>`;
@@ -400,7 +401,7 @@ function renderProjectVisual(project: Project, base: string, index: number): str
     controls: true,
     preload: media.preload,
     playsinline: true,
-    poster: resolveAssetUrl(base, media.poster),
+    'data-lazy-poster': resolveAssetUrl(base, media.poster),
     width: media.width,
     height: media.height,
     'aria-label': media.alt,
@@ -512,7 +513,7 @@ function renderProjectDialogMediaItem(media: Media, base: string): string {
   if (media.type === 'image') {
     const attributes = renderAttributes({
       class: 'project-dialog__media',
-      src: resolveAssetUrl(base, media.src),
+      'data-lazy-src': resolveAssetUrl(base, media.src),
       alt: media.alt,
       width: media.width,
       height: media.height,
@@ -524,8 +525,8 @@ function renderProjectDialogMediaItem(media: Media, base: string): string {
 
   const attributes = renderAttributes({
     class: 'project-dialog__media',
-    src: resolveAssetUrl(base, media.src),
-    poster: resolveAssetUrl(base, media.poster),
+    'data-lazy-src': resolveAssetUrl(base, media.src),
+    'data-lazy-poster': resolveAssetUrl(base, media.poster),
     width: media.width,
     height: media.height,
     controls: true,

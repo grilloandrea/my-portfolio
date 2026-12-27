@@ -1,5 +1,6 @@
 import { siteConfig } from '../config.ts';
 import type { ScrollJourney } from '../scroll/ScrollJourney.ts';
+import { hydrateLazyMedia } from './lazyMedia.ts';
 
 export interface ProjectParamState {
   /** Slug valido presente nell’URL, oppure `null`. */
@@ -190,6 +191,8 @@ export function initProjectDialogs(options: ProjectDialogsOptions = {}): Project
     activeSlug = slug;
     returnFocus = trigger ?? (restoreTrigger ? findTrigger(slug) : null);
     journey?.setScrollLocked(true);
+    // I media del dialogo chiuso non hanno src/poster: si idratano solo all'apertura.
+    hydrateLazyMedia(dialog);
 
     if (!dialog.open) {
       try {

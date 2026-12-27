@@ -40,8 +40,20 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      // Three.js e il mondo vivono in uno chunk separato caricato dopo il primo paint (~654 kB min, ~172 kB gzip).
+      // La scena (Three.js + mondo) è lazy; Three resta in un chunk vendor separato e cacheabile.
       chunkSizeWarningLimit: 700,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'three',
+                test: /node_modules[\\/]three[\\/]/,
+              },
+            ],
+          },
+        },
+      },
     },
     test: {
       environment: 'node',

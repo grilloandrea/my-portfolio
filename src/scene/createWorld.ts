@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SceneMaterials } from './materials.ts';
-import type { QualityProfile } from './quality.ts';
+import type { QualityProfile, QualityTier } from './quality.ts';
 import type { ResourceScope } from './resources.ts';
 import type { JourneyRoute } from './route.ts';
 import { createAmbient, type AmbientSystem } from './world/ambient.ts';
@@ -36,6 +36,8 @@ export interface WorldSystem {
   readonly scatterCounts: ScatterBudget;
   /** Aggiorna nuvole, chiome e bandiere; true se l'atmosfera chiede altri frame. */
   update(deltaSeconds: number, snap?: boolean, motionActive?: boolean): boolean;
+  /** Applica il tier corrente a scatter e nuvole (terreno e landmark restano quelli iniziali). */
+  setTier(tier: QualityTier): void;
   readonly isSettled: boolean;
 }
 
@@ -79,10 +81,16 @@ export function createWorld(options: CreateWorldOptions): WorldSystem {
     padCount: plan.pads.length,
     signCount: landmarks.signCount,
     flagCount: landmarks.flagCount,
-    cloudCount: ambient.cloudCount,
+    get cloudCount(): number {
+      return ambient.cloudCount;
+    },
     scatterCounts: scatter.counts,
     update(deltaSeconds: number, snap = false, motionActive = false): boolean {
       return ambient.update(deltaSeconds, snap, motionActive);
+    },
+    setTier(tier: QualityTier): void {
+      scatter.setTier(tier);
+      ambient.setTier(tier);
     },
     get isSettled(): boolean {
       return ambient.isSettled;

@@ -59,10 +59,13 @@ interface Placement2D {
 
 export interface ScatterSystem {
   readonly group: THREE.Group;
+  /** Istanze generate al momento della creazione (budget del tier iniziale). */
   readonly counts: ScatterBudget;
   /** Ondeggio leggero delle chiome (solo mentre l'ambient è sveglio). */
   setWind(time: number): void;
   resetWind(): void;
+  /** Riduce o ripristina le istanze disegnate in base al tier (adattamento runtime). */
+  setTier(tier: QualityTier): void;
 }
 
 export interface CreateScatterOptions {
@@ -359,6 +362,9 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
   };
 
   let canopyMesh: THREE.InstancedMesh | null = null;
+  let trunkMesh: THREE.InstancedMesh | null = null;
+  let rockMesh: THREE.InstancedMesh | null = null;
+  let grassMesh: THREE.InstancedMesh | null = null;
   if (trees.length > 0) {
     const canopyGeometry = scope.add(createCanopyGeometry());
     const canopyMaterial = scope.add(
@@ -388,13 +394,14 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
         flatShading: true,
       }),
     );
-    const trunkMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, trees.length);
-    trunkMesh.name = 'scatter-trunk';
-    trunkMesh.castShadow = true;
-    trunkMesh.receiveShadow = true;
-    trunkMesh.frustumCulled = false;
-    scope.add(trunkMesh);
-    group.add(canopyMesh, trunkMesh);
+    const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, trees.length);
+    trunkMesh = trunks;
+    trunks.name = 'scatter-trunk';
+    trunks.castShadow = true;
+    trunks.receiveShadow = true;
+    trunks.frustumCulled = false;
+    scope.add(trunks);
+    group.add(canopyMesh, trunks);
 
     const color = new THREE.Color();
     trees.forEach((tree, index) => {
@@ -403,13 +410,13 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
       dummy.rotation.set(0, tree.rotY, 0);
       dummy.scale.set(trunkScale, Math.max(tree.scaleX, tree.scaleZ), trunkScale);
       dummy.updateMatrix();
-      trunkMesh.setMatrixAt(index, dummy.matrix);
-      trunkMesh.setColorAt(index, color.set(stablePick(TRUNK_COLORS, index + 3, seed + 17)));
+      trunks.setMatrixAt(index, dummy.matrix);
+      trunks.setColorAt(index, color.set(stablePick(TRUNK_COLORS, index + 3, seed + 17)));
       canopyMesh?.setColorAt(index, color.set(stablePick(TREE_COLORS, index, seed)));
     });
-    trunkMesh.instanceMatrix.needsUpdate = true;
-    if (trunkMesh.instanceColor) {
-      trunkMesh.instanceColor.needsUpdate = true;
+    trunks.instanceMatrix.needsUpdate = true;
+    if (trunks.instanceColor) {
+      trunks.instanceColor.needsUpdate = true;
     }
     if (canopyMesh?.instanceColor) {
       canopyMesh.instanceColor.needsUpdate = true;
@@ -419,7 +426,9 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
       if (!canopyMesh) {
         return;
       }
-      for (let index = 0; index < trees.length; index += 1) {
+      // Solo le chiome attive (il tier può ridurre `count` a runtime).
+      const active = Math.min(canopyMesh.count, trees.length);
+      for (let index = 0; index < active; index += 1) {
         const tree = trees[index];
         if (!tree) {
           continue;
@@ -461,13 +470,14 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
         flatShading: true,
       }),
     );
-    const rockMesh = new THREE.InstancedMesh(rockGeometry, rockMaterial, rocks.length);
-    rockMesh.name = 'scatter-rocks';
-    rockMesh.castShadow = true;
-    rockMesh.receiveShadow = true;
-    rockMesh.frustumCulled = false;
-    scope.add(rockMesh);
-    group.add(rockMesh);
+    const rocksMesh = new THREE.InstancedMesh(rockGeometry, rockMaterial, rocks.length);
+    rockMesh = rocksMesh;
+    rocksMesh.name = 'scatter-rocks';
+    rocksMesh.castShadow = true;
+    rocksMesh.receiveShadow = true;
+    rocksMesh.frustumCulled = false;
+    scope.add(rocksMesh);
+    group.add(rocksMesh);
 
     const random = createSeedRandom(seed * 23 + 419);
     const color = new THREE.Color();
@@ -480,12 +490,12 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
       dummy.rotation.set((random() - 0.5) * 0.5, random() * Math.PI * 2, (random() - 0.5) * 0.5);
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
-      rockMesh.setMatrixAt(index, dummy.matrix);
-      rockMesh.setColorAt(index, color.set(pick(ROCK_COLORS, random)));
+      rocksMesh.setMatrixAt(index, dummy.matrix);
+      rocksMesh.setColorAt(index, color.set(pick(ROCK_COLORS, random)));
     });
-    rockMesh.instanceMatrix.needsUpdate = true;
-    if (rockMesh.instanceColor) {
-      rockMesh.instanceColor.needsUpdate = true;
+    rocksMesh.instanceMatrix.needsUpdate = true;
+    if (rocksMesh.instanceColor) {
+      rocksMesh.instanceColor.needsUpdate = true;
     }
   }
 
@@ -502,13 +512,14 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
         flatShading: true,
       }),
     );
-    const grassMesh = new THREE.InstancedMesh(grassGeometry, grassMaterial, grass.length);
-    grassMesh.name = 'scatter-grass';
-    grassMesh.castShadow = false;
-    grassMesh.receiveShadow = false;
-    grassMesh.frustumCulled = false;
-    scope.add(grassMesh);
-    group.add(grassMesh);
+    const grassInstances = new THREE.InstancedMesh(grassGeometry, grassMaterial, grass.length);
+    grassMesh = grassInstances;
+    grassInstances.name = 'scatter-grass';
+    grassInstances.castShadow = false;
+    grassInstances.receiveShadow = false;
+    grassInstances.frustumCulled = false;
+    scope.add(grassInstances);
+    group.add(grassInstances);
 
     const random = createSeedRandom(seed * 29 + 523);
     const color = new THREE.Color();
@@ -519,14 +530,30 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
       dummy.rotation.set(0, random() * Math.PI * 2, 0);
       dummy.scale.set(scale * (0.85 + random() * 0.3), scale, scale * (0.85 + random() * 0.3));
       dummy.updateMatrix();
-      grassMesh.setMatrixAt(index, dummy.matrix);
-      grassMesh.setColorAt(index, color.set(pick(GRASS_COLORS, random)));
+      grassInstances.setMatrixAt(index, dummy.matrix);
+      grassInstances.setColorAt(index, color.set(pick(GRASS_COLORS, random)));
     });
-    grassMesh.instanceMatrix.needsUpdate = true;
-    if (grassMesh.instanceColor) {
-      grassMesh.instanceColor.needsUpdate = true;
+    grassInstances.instanceMatrix.needsUpdate = true;
+    if (grassInstances.instanceColor) {
+      grassInstances.instanceColor.needsUpdate = true;
     }
   }
+
+  const setTier = (tier: QualityTier): void => {
+    const tierBudget = SCATTER_BUDGETS[tier];
+    if (canopyMesh) {
+      canopyMesh.count = Math.min(tierBudget.trees, trees.length);
+    }
+    if (trunkMesh) {
+      trunkMesh.count = Math.min(tierBudget.trees, trees.length);
+    }
+    if (rockMesh) {
+      rockMesh.count = Math.min(tierBudget.rocks, rocks.length);
+    }
+    if (grassMesh) {
+      grassMesh.count = Math.min(tierBudget.grass, grass.length);
+    }
+  };
 
   return {
     group,
@@ -537,5 +564,6 @@ export function createScatter(options: CreateScatterOptions): ScatterSystem {
     },
     setWind: applyWind,
     resetWind,
+    setTier,
   };
 }
