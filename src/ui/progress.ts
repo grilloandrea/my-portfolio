@@ -8,11 +8,14 @@ export interface ScrollProgressHandle {
 
 const TRACK_CLASS = 'scroll-progress';
 const BAR_CLASS = 'scroll-progress__bar';
+const HEAD_CLASS = 'scroll-progress__head';
 
 /**
  * Barra sottile di avanzamento del documento, iniettata nell'header come
  * miglioramento progressivo. È decorativa (`aria-hidden`) e segue lo scroll reale:
- * nessuna transizione, nessun ritardo rispetto alla pagina.
+ * nessuna transizione, nessun ritardo rispetto alla pagina. La punta ocra
+ * (`.scroll-progress__head`) si muove con lo stesso valore via `--scroll-progress`,
+ * solo con transform.
  */
 export function initScrollProgress(
   journey: ScrollJourney,
@@ -21,6 +24,8 @@ export function initScrollProgress(
   const header = doc.querySelector<HTMLElement>('[data-site-header]');
   const bar = doc.createElement('span');
   bar.className = BAR_CLASS;
+  const head = doc.createElement('span');
+  head.className = HEAD_CLASS;
 
   let track: HTMLDivElement | null = null;
   let lastValue = Number.NaN;
@@ -37,6 +42,7 @@ export function initScrollProgress(
     }
     lastValue = rounded;
     bar.style.transform = `scaleX(${rounded})`;
+    track?.style.setProperty('--scroll-progress', String(rounded));
   };
 
   if (header) {
@@ -44,7 +50,7 @@ export function initScrollProgress(
     track.className = TRACK_CLASS;
     track.dataset.scrollProgress = '';
     track.setAttribute('aria-hidden', 'true');
-    track.append(bar);
+    track.append(bar, head);
     header.append(track);
   }
 

@@ -5,10 +5,12 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
 import './styles/components.css';
+import './styles/motion.css';
 import { stops } from './content/journey.ts';
 import type { JourneyHandle } from './scene/createJourney.ts';
 import { ScrollJourney } from './scroll/ScrollJourney.ts';
 import { initEnhancements, type EnhancementsHandle } from './ui/enhance.ts';
+import { initMotion, type MotionHandle } from './ui/motion.ts';
 import { initNavigation, type NavigationHandle } from './ui/navigation.ts';
 import { initScrollProgress, type ScrollProgressHandle } from './ui/progress.ts';
 
@@ -18,6 +20,7 @@ let journey: JourneyHandle | null = null;
 let navigation: NavigationHandle | null = null;
 let progress: ScrollProgressHandle | null = null;
 let enhancements: EnhancementsHandle | null = null;
+let motion: MotionHandle | null = null;
 let scrollJourney: ScrollJourney | null = null;
 let disposed = false;
 
@@ -43,9 +46,10 @@ function afterFirstPaint(task: () => void): void {
   });
 }
 
-// Scroll engine, navigazione e barra di avanzamento partono subito:
+// Scroll engine, navigazione, barra e motion UI partono subito:
 // funzionano anche se WebGL o lo chunk della scena non sono disponibili.
 scrollJourney = new ScrollJourney({ stops });
+motion = initMotion({ doc: document, win: window });
 navigation = initNavigation(scrollJourney);
 progress = initScrollProgress(scrollJourney);
 enhancements = initEnhancements({ journey: scrollJourney, doc: document, win: window });
@@ -80,6 +84,8 @@ if (import.meta.hot) {
     progress = null;
     enhancements?.dispose();
     enhancements = null;
+    motion?.dispose();
+    motion = null;
     scrollJourney?.dispose();
     scrollJourney = null;
   });

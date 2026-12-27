@@ -289,6 +289,43 @@ describe('renderStatic', () => {
     expect(html).not.toContain('>null<');
   });
 
+  it('espone ganci di reveal, stato vuoto filtri, contatore live e sottolineature', () => {
+    const html = renderStatic(content, { base: '/', year: 2026 });
+
+    // Reveal una tantum: blocchi editoriali marcati, ma nessuno stato nascosto senza JS.
+    expect(html.match(/\sdata-reveal(?=[\s>])/g)?.length).toBe(18);
+    expect(html).not.toContain('data-reveal-state');
+    expect(html).not.toContain('data-motion');
+
+    // Filtri: pulsanti collegati alla griglia, contatore annunciato per intero, stato vuoto nascosto.
+    expect(html).toContain('id="progetti-elenco" data-project-grid');
+    expect(html.match(/aria-controls="progetti-elenco"/g)).toHaveLength(5);
+    expect(html).toContain('data-project-count aria-live="polite" aria-atomic="true"');
+    expect(html).toContain('data-project-empty hidden>Nessun progetto in questa categoria.');
+
+    // Sottolineature animate: solo sul link reale del footer (placeholder senza link progetto).
+    expect(html.match(/class="link-underline"/g)).toHaveLength(1);
+    expect(html).toContain('<span class="link-underline">Torna all’inizio</span>');
+
+    const rich: PortfolioContent = {
+      ...content,
+      projects: projects.map((project, index) =>
+        index === 0
+          ? {
+              ...project,
+              links: {
+                live: 'https://taccuino.example.org/',
+                github: 'https://github.com/grilloandrea/taccuino',
+              },
+            }
+          : project,
+      ),
+    };
+    const richHtml = renderStatic(rich, { base: '/', year: 2026 });
+    expect(richHtml).toContain('<span class="link-underline">Apri il progetto</span>');
+    expect(richHtml).toContain('<span class="link-underline">Codice su GitHub</span>');
+  });
+
   it('escapa testi e attributi provenienti dai contenuti', () => {
     const unsafe: PortfolioContent = {
       ...content,

@@ -13,6 +13,23 @@ export interface EnhancementsHandle {
   dispose(): void;
 }
 
+export interface ProjectCountInput {
+  readonly value: string;
+  readonly visible: number;
+  readonly total: number;
+  readonly label: string;
+  readonly defaultText: string;
+}
+
+/** Testo del contatore progetti: sintetico e adatto a `aria-live` (anche per 0 risultati). */
+export function formatProjectCount(input: ProjectCountInput): string {
+  if (input.value === 'all' && input.visible === input.total) {
+    return input.defaultText;
+  }
+  const base = `${input.visible} di ${input.total} progetti`;
+  return input.label === '' ? base : `${base} · ${input.label}`;
+}
+
 function initProjectFilters(doc: Document): () => void {
   const group = doc.querySelector<HTMLElement>('[data-project-filters]');
   if (!group) {
@@ -22,6 +39,7 @@ function initProjectFilters(doc: Document): () => void {
   const cards = Array.from(doc.querySelectorAll<HTMLElement>('[data-project-card]'));
   const grid = doc.querySelector<HTMLElement>('[data-project-grid]');
   const count = doc.querySelector<HTMLElement>('[data-project-count]');
+  const empty = doc.querySelector<HTMLElement>('[data-project-empty]');
 
   if (buttons.length === 0 || cards.length === 0) {
     return () => undefined;
@@ -52,10 +70,19 @@ function initProjectFilters(doc: Document): () => void {
 
     if (grid) {
       grid.dataset.filter = value;
+      grid.dataset.empty = visible === 0 ? 'true' : 'false';
+    }
+    if (empty) {
+      empty.hidden = visible > 0;
     }
     if (count) {
-      count.textContent =
-        value === 'all' ? defaultCountText : `${visible} di ${total} progetti · ${label}`;
+      count.textContent = formatProjectCount({
+        value,
+        visible,
+        total,
+        label,
+        defaultText: defaultCountText,
+      });
     }
   };
 
@@ -94,6 +121,10 @@ function initProjectFilters(doc: Document): () => void {
     }
     if (grid) {
       delete grid.dataset.filter;
+      delete grid.dataset.empty;
+    }
+    if (empty) {
+      empty.hidden = true;
     }
     if (count) {
       count.textContent = defaultCountText;

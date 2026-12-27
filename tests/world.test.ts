@@ -665,21 +665,37 @@ describe('atmosfera e mondo', () => {
     scope.dispose();
   });
 
-  it('in reduced motion non muove nulla e non chiede frame', () => {
+  it('in reduced motion non muove nulla e non chiede frame, anche con toggle live', () => {
     const scope = new ResourceScope();
     const materials = createMaterials(scope);
+    let reduced = true;
     const world = createWorld({
       route,
       materials,
       quality: QUALITY_PROFILES.medium,
       scope,
-      reducedMotion: () => true,
+      reducedMotion: () => reduced,
     });
     const clouds = findMesh(world.group, 'ambient-clouds') as THREE.InstancedMesh;
     const base = instanceMatrixArray(clouds);
     for (let index = 0; index < 20; index += 1) {
       expect(world.update(STEP, false, true)).toBe(false);
     }
+    expect(world.ambient.time).toBe(0);
+    expect(world.isSettled).toBe(true);
+    expect(instanceMatrixArray(clouds)).toEqual(base);
+
+    // Preferenza tolta a runtime: nuvole e vento ripartono senza ricreare il mondo.
+    reduced = false;
+    for (let index = 0; index < 10; index += 1) {
+      expect(world.update(STEP, false, true)).toBe(true);
+    }
+    expect(world.ambient.time).toBeGreaterThan(0);
+    expect(instanceMatrixArray(clouds)).not.toEqual(base);
+
+    // Preferenza riattivata a runtime: tutto si ferma e torna alla posa base.
+    reduced = true;
+    expect(world.update(STEP, false, true)).toBe(false);
     expect(world.ambient.time).toBe(0);
     expect(world.isSettled).toBe(true);
     expect(instanceMatrixArray(clouds)).toEqual(base);

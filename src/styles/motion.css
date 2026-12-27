@@ -1,0 +1,106 @@
+/* Movimento UI (#10): reveal una tantum, transizioni dialogo e regole reduced motion.
+   Tutte le durate/easing vengono da tokens.css; le funzionalità non dipendono da
+   animationend/transitionend. */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Reveal: lo stato pending esiste solo con JS attivo e preferenza "full". */
+  html[data-motion='full'] [data-reveal][data-reveal-state='pending'] {
+    opacity: 0;
+    transform: translate3d(0, var(--reveal-distance), 0);
+  }
+
+  .project-dialog[open] {
+    animation: dialog-enter var(--duration-base) var(--ease-out-expo) backwards;
+  }
+
+  .project-dialog[open]::backdrop {
+    animation: dialog-backdrop-enter var(--duration-medium) var(--ease-standard) backwards;
+  }
+
+  .copy-button[data-state='copied'] .copy-button__icon--done {
+    animation: copy-check var(--duration-medium) var(--ease-out-expo);
+  }
+}
+
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 1.1rem, 0) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dialog-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes copy-check {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-14deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal],
+  [data-reveal-state] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .brand,
+  .site-nav__link,
+  .button,
+  .text-link,
+  .filter-chip,
+  .project-card,
+  .project-card__visual > svg,
+  .project-card__open,
+  .channel-link,
+  .site-footer__top,
+  .copy-button,
+  .project-dialog__close {
+    transform: none !important;
+  }
+
+  .skip-link,
+  .scene-host__art,
+  .scene-host__canvas,
+  .site-nav__link::after,
+  .link-underline,
+  .brand__mark,
+  .site-nav__link .icon,
+  .button .icon,
+  .text-link .icon,
+  .project-card__visual > svg,
+  .project-card__open .icon,
+  .channel-link__arrow .icon,
+  .site-footer__top .icon {
+    transition: none !important;
+  }
+
+  .project-dialog[open],
+  .project-dialog[open]::backdrop,
+  .copy-button[data-state='copied'] .copy-button__icon--done {
+    animation: none !important;
+  }
+
+  .scroll-progress__head {
+    display: none;
+  }
+}

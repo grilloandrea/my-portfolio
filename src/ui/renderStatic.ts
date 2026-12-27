@@ -159,7 +159,7 @@ function renderStop(stop: JourneyStop, content: PortfolioContent, base: string):
 
   return `<section${attributes}>
   <div class="stop__panel">
-    <header class="stop__header">
+    <header class="stop__header" data-reveal>
       <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>${escapeHtml(stop.eyebrow)}</p>
       <${headingTag} class="stop__title" id="${titleId}">${escapeHtml(stop.title)}</${headingTag}>
       <p class="stop__intro">${escapeHtml(stop.intro)}</p>
@@ -200,7 +200,7 @@ function renderHeroBody(profile: Profile): string {
     : '';
 
   return `<div class="hero">
-        <div class="passport">
+        <div class="passport" data-reveal>
           <div class="passport__head">
             <span class="passport__seal" aria-hidden="true">${escapeHtml(initials)}</span>
             <div class="passport__identity">
@@ -216,7 +216,7 @@ function renderHeroBody(profile: Profile): string {
             ${availability}
           </dl>
         </div>
-        <div class="hero__actions">
+        <div class="hero__actions" data-reveal>
           <a class="button button--primary" href="#projects"><span>Esplora i progetti</span>${icons.arrowDown}</a>
           <a class="button button--secondary" href="#about"><span>Il mio metodo</span>${icons.arrowRight}</a>
         </div>
@@ -233,10 +233,10 @@ function renderAboutBody(profile: Profile): string {
     .map((group, index) => renderSkillGroup(group, index + 1))
     .join('\n          ');
 
-  return `<div class="prose">
+  return `<div class="prose" data-reveal>
           ${paragraphs}
         </div>
-        <div class="section-block">
+        <div class="section-block" data-reveal>
           <div class="section-block__header">
             <h3 class="section-block__title">Competenze</h3>
             <p class="section-block__meta">${profile.skills.length} aree · ${totalSkills} voci</p>
@@ -275,7 +275,7 @@ function renderExperienceItem(entry: Experience): string {
     .join('');
   const stack = entry.stack.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
 
-  return `<li class="timeline__item">
+  return `<li class="timeline__item" data-reveal>
             <div class="timeline__aside">
               <p class="timeline__period">${escapeHtml(entry.period)}</p>
               <p class="timeline__location">${icons.pin}<span>${escapeHtml(entry.location)}</span></p>
@@ -305,10 +305,10 @@ function renderProjectFilters(projects: readonly Project[]): string {
   }
 
   const buttons = [
-    `<button type="button" class="filter-chip" data-project-filter="all" aria-pressed="true"><span class="filter-chip__label">Tutti</span><span class="filter-chip__count" aria-hidden="true">${projects.length}</span></button>`,
+    `<button type="button" class="filter-chip" data-project-filter="all" aria-pressed="true" aria-controls="progetti-elenco"><span class="filter-chip__label">Tutti</span><span class="filter-chip__count" aria-hidden="true">${projects.length}</span></button>`,
     ...categories.map((category) => {
       const count = projects.filter((project) => project.category === category).length;
-      return `<button type="button" class="filter-chip" data-project-filter="${category}" aria-pressed="false"><span class="filter-chip__label">${escapeHtml(PROJECT_CATEGORY_LABELS[category])}</span><span class="filter-chip__count" aria-hidden="true">${count}</span></button>`;
+      return `<button type="button" class="filter-chip" data-project-filter="${category}" aria-pressed="false" aria-controls="progetti-elenco"><span class="filter-chip__label">${escapeHtml(PROJECT_CATEGORY_LABELS[category])}</span><span class="filter-chip__count" aria-hidden="true">${count}</span></button>`;
     }),
   ].join('\n            ');
 
@@ -323,15 +323,16 @@ function renderProjectsBody(projects: readonly Project[], base: string): string 
     .map((project, index) => renderProjectCard(project, base, index))
     .join('\n          ');
 
-  return `<div class="project-index">
+  return `<div class="project-index" data-reveal>
           <div class="project-index__row">
             <p class="project-index__label">Indice dei progetti</p>
-            <p class="project-index__meta" data-project-count aria-live="polite">${projects.length} progetti personali · ${featuredCount} in evidenza</p>
+            <p class="project-index__meta" data-project-count aria-live="polite" aria-atomic="true">${projects.length} progetti personali · ${featuredCount} in evidenza</p>
           </div>
           ${renderProjectFilters(projects)}
         </div>
-        <div class="project-grid" data-project-grid>
+        <div class="project-grid" id="progetti-elenco" data-project-grid>
           ${cards}
+          <p class="project-empty" data-project-empty hidden>Nessun progetto in questa categoria. Prova con un altro filtro.</p>
         </div>`;
 }
 
@@ -350,6 +351,7 @@ function renderProjectCard(project: Project, base: string, index: number): strin
     'data-project-card': project.slug,
     'data-category': project.category,
     'aria-labelledby': titleId,
+    'data-reveal': true,
   });
 
   return `<article${attributes}>
@@ -420,7 +422,7 @@ function renderProjectActions(project: Project): string {
       rel: 'noopener noreferrer',
     });
     actions.push(
-      `<a${attributes}>${icons.arrowUpRight}<span>Apri il progetto</span><span class="visually-hidden"> (si apre in una nuova scheda)</span></a>`,
+      `<a${attributes}>${icons.arrowUpRight}<span class="link-underline">Apri il progetto</span><span class="visually-hidden"> (si apre in una nuova scheda)</span></a>`,
     );
   }
 
@@ -432,7 +434,7 @@ function renderProjectActions(project: Project): string {
       rel: 'noopener noreferrer',
     });
     actions.push(
-      `<a${attributes}>${icons.arrowUpRight}<span>Codice su GitHub</span><span class="visually-hidden"> (si apre in una nuova scheda)</span></a>`,
+      `<a${attributes}>${icons.arrowUpRight}<span class="link-underline">Codice su GitHub</span><span class="visually-hidden"> (si apre in una nuova scheda)</span></a>`,
     );
   }
 
@@ -685,7 +687,7 @@ function renderContactBody(profile: Profile, base: string): string {
               <p class="contact-pending__copy">I recapiti reali — email, GitHub, LinkedIn e CV — saranno attivati qui appena disponibili.</p>
             </div>`;
 
-  return `<div class="contact-sheet">
+  return `<div class="contact-sheet" data-reveal>
           <span class="contact-sheet__stamp" aria-hidden="true">${icons.compass}</span>
           <dl class="contact-facts">
             <div>
@@ -707,7 +709,7 @@ function renderFooter(profile: Profile, year: number): string {
       <span>${escapeHtml(profile.name)}</span>
     </p>
     <p class="site-footer__note">Atlante di fine estate · © ${year} ${escapeHtml(profile.name)}</p>
-    <a class="site-footer__top" href="#hero"><span>Torna all’inizio</span>${icons.arrowUp}</a>
+    <a class="site-footer__top" href="#hero"><span class="link-underline">Torna all’inizio</span>${icons.arrowUp}</a>
   </div>
 </footer>`;
 }

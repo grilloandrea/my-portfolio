@@ -73,6 +73,11 @@ button {
   font: inherit;
 }
 
+a,
+button {
+  touch-action: manipulation;
+}
+
 img,
 svg,
 video,
@@ -85,12 +90,19 @@ canvas {
   display: none !important;
 }
 
+/* Focus da tastiera: anello netto sempre visibile, mai dipendente dal solo colore. */
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 
-.portfolio:focus {
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Il main riceve focus programmatico da skip link e menu: niente anello sul contenitore. */
+.portfolio:focus,
+.portfolio:focus-visible {
   outline: none;
 }
 

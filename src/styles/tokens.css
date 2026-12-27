@@ -51,9 +51,21 @@
   --shadow-card: 0 0.35rem 1.1rem rgb(32 48 42 / 7%);
   --shadow-card-hover: 0 0.9rem 1.9rem rgb(32 48 42 / 13%);
   --shadow-panel: 0 1.75rem 4rem rgb(32 48 42 / 14%), 0 0.35rem 1rem rgb(32 48 42 / 8%);
+
+  /* Movimento: uniche durate ed easing per CSS, transizioni e WAAPI */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.3, 0, 0.2, 1);
+  --duration-instant: 110ms;
   --duration-fast: 180ms;
+  --duration-medium: 280ms;
   --duration-base: 360ms;
+  --duration-scene: 420ms;
+  --duration-reveal: 460ms;
+  --reveal-distance: 1.25rem;
+  --reveal-stagger: 60ms;
+  --lift-hover: -0.125rem;
+  --scale-press: 0.98;
 
   /* Layout */
   --page-width: 96rem;
@@ -61,7 +73,7 @@
   --panel-width-wide: 47rem;
   --gutter: clamp(1rem, 3.6vw, 3.25rem);
   --header-height: 4.5rem;
-  --mobile-header-height: 5.25rem;
+  --mobile-header-height: 6rem;
   --scene-height: clamp(18rem, 42svh, 24rem);
   --sheet-overlap: 0.9rem;
 }
