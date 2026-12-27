@@ -156,6 +156,8 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
     let shadowEnabled = quality.shadows;
     let shadowMapSize = quality.shadowMapSize;
     let ready = false;
+    let sceneReady = false;
+    let compilePending = false;
     let contextLost = false;
     let contextLosses = 0;
     let viewportKey = '';
@@ -363,6 +365,10 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
       if (disposed) {
         return false;
       }
+      if (!sceneReady) {
+        // Compilazione shader in corso: il loop resta vivo solo se il contesto è sano.
+        return !contextLost;
+      }
       const snap = isReducedMotion();
       const keepGoing = applyFrame(deltaSeconds, snap);
       if (!snap && !contextLost && deltaSeconds > 0) {
@@ -426,6 +432,9 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
         };
         rig.setViewport(viewport);
       }
+      if (!sceneReady) {
+        return;
+      }
       if (!contextLost) {
         applyFrame(0, isReducedMotion());
       }
@@ -463,6 +472,11 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
     scope.listen(canvas, 'webglcontextrestored', () => {
       contextLost = false;
       adaptive.reset();
+      if (!sceneReady) {
+        // Contesto perso durante la compilazione asincrona: si riparte in modo sincrono.
+        compilePending = false;
+        sceneReady = true;
+      }
       // La shadow map apparteneva al contesto perso: si scarta il riferimento senza
       // chiamare dispose() (i delete sul nuovo contesto genererebbero warning WebGL).
       // Three la ricrea col formato del tier corrente al prossimo frame.
@@ -514,7 +528,45 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
         });
     }
 
-    measure(true);
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+      // Precompila gli shader senza bloccare il main thread: il primo render
+      // avviene quando i programmi sono pronti; un timeout di sicurezza riparte
+      // in modo sincrono se il driver non segnala mai il completamento.
+      compilePending = true;
+      const finishCompile = (): void => {
+        if (disposed || !compilePending) {
+          return;
+        }
+        compilePending = false;
+        sceneReady = true;
+        if (!contextLost) {
+          measure(true);
+        }
+      };
+      const compileFallback = window.setTimeout(finishCompile, 4000);
+      scope.defer(() => {
+        window.clearTimeout(compileFallback);
+      });
+      renderer
+        .compileAsync(scene, camera)
+        .then(finishCompile)
+        .catch((error: unknown) => {
+          if (disposed || !compilePending) {
+            return;
+          }
+          compilePending = false;
+          contextLost = true;
+          adaptive.reset();
+          setState('fallback');
+          console.warn(
+            '[scena] Compilazione shader non riuscita: resta visibile la tavola statica.',
+            error,
+          );
+        });
+    } else {
+      sceneReady = true;
+      measure(true);
+    }
 
     if (scroll) {
       scope.defer(scroll.addFrameListener(onFrame));

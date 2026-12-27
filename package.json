@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.19.0"
   },
   "scripts": {
     "dev": "vite",
@@ -15,7 +15,10 @@
     "lint:css": "stylelint \"src/**/*.css\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "test:e2e": "playwright test",
+    "test:lighthouse": "node scripts/lighthouse.mjs --allow=performance,seo",
+    "test:lighthouse:strict": "node scripts/lighthouse.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.2",
@@ -25,11 +28,14 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "axe-core": "^4.14.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.1",
+    "lighthouse": "^13.9.1",
     "prettier": "^3.10.3",
     "stylelint": "^18.3.0",
     "stylelint-config-standard": "^41.0.0",

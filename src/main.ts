@@ -130,10 +130,20 @@ navigation = initNavigation(scrollJourney);
 progress = initScrollProgress(scrollJourney);
 enhancements = initEnhancements({ journey: scrollJourney, doc: document, win: window });
 
+// La scena 3D è progressiva: il caricamento automatico parte a pagina caricata
+// (`load`) e dopo il primo paint, per non competere con font, CSS e prima
+// pittura (LCP/TBT). Fino ad allora resta visibile la Tavola 01.
 if (!setupSaveDataGate()) {
-  afterFirstPaint(() => {
-    startScene();
-  });
+  const scheduleScene = (): void => {
+    afterFirstPaint(() => {
+      startScene();
+    });
+  };
+  if (document.readyState === 'complete') {
+    scheduleScene();
+  } else {
+    window.addEventListener('load', scheduleScene, { once: true });
+  }
 }
 
 if (import.meta.hot) {

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Dipendenze dirette installate e bloccate in `package-lock.json` (aggiornato il 2026-12-24).
+Dipendenze dirette installate e bloccate in `package-lock.json` (aggiornato il 2026-12-27).
 Tutte sono gratuite e open source; nessun plugin o asset a pagamento. Le licenze dei pacchetti
 transitivi sono nei rispettivi `package.json` dentro `node_modules`.
 
@@ -33,9 +33,17 @@ includono il testo della licenza. I font vengono serviti localmente dalla build.
 | `stylelint-config-standard` |   41.0.0 | MIT        | Regole CSS standard                        |
 | `@types/three`              |  0.188.0 | MIT        | Tipi per Three.js                          |
 | `@types/node`               |  26.6.12 | MIT        | Tipi per config Node                       |
+| `@playwright/test`          |   1.66.1 | Apache-2.0 | Test E2E desktop/mobile (Chromium)         |
+| `axe-core`                  |   4.14.1 | MPL-2.0    | Audit accessibilità iniettato negli E2E    |
+| `lighthouse`                |   13.9.1 | Apache-2.0 | Audit mobile Performance/A11y/BP/SEO       |
 
 ## Note
 
 - Le licenze saranno riviste a ogni nuova dipendenza; i testi completi saranno copiati in
   `dist/licenses` dallo script di release (Prompt #13).
 - Questo file elenca le dipendenze dirette; non sostituisce le licenze dei pacchetti transitivi.
+- Playwright, axe-core e Lighthouse sono strumenti di sviluppo/test: non entrano nel bundle del
+  sito. I browser Chromium/Chrome scaricati da Playwright restano nella cache utente e non sono
+  versionati; `axe-core` (MPL-2.0) è usato non modificato e iniettato solo durante i test.
+- I report generati (Lighthouse, Playwright) finiscono in `artifacts/`, `playwright-report/` e
+  `test-results/`, tutte cartelle ignorate da Git.
