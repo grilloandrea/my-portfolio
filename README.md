@@ -2,7 +2,7 @@
 
 Portfolio personale con un diorama 3D low-poly guidato dallo scroll: un camper compatto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti), tra piazzole, landmark, boschi, rocce/nuvole e polvere. I testi restano HTML accessibile e leggibile anche senza WebGL.
 
-**Stato:** #7 completato — mondo seedato con terreno collinare e piazzole, cinque landmark data-driven (gate, studio, depot, pavilion, lookout) con cartelli e bandiere, scatter in `InstancedMesh` e atmosfera leggera; camera follow provvisoria e camper compatto invariati. La camera cinematografica per tappa arriva dal #8.
+**Stato:** #8 completato — percorso 3D completo (tag `v0.1.0`): mondo seedato con cinque landmark, scatter e atmosfera, camper compatto procedurale, polvere e camera cinematografica per tappa con shot desktop/compact, smorzamento indipendente dal frame rate e reduced motion statico. Prossimo: #9 dialoghi progetto, deep link e contatti.
 
 ## Requisiti
 
@@ -44,14 +44,14 @@ src/ui/                renderStatic, asset SVG, navigazione, barra avanzamento
 src/scroll/            ancore pure, ScrollJourney (Lenis + loop RAF unico)
 src/drive/             DriveSource e ScrollDriveSource
 src/styles/            token, base, layout responsive, componenti
-src/scene/             route, renderer, camera follow, camper, mondo (strada, terreno, scatter, landmark, atmosfera, polvere)
+src/scene/             route, renderer, camera cinematografica, camper, mondo (strada, terreno, scatter, landmark, atmosfera, polvere)
 src/config.ts          base URL, assetUrl, costanti sito
 index.html             template con segnaposto per il prerender
 vite.config.ts         alias "@", plugin prerender, config Vitest
 tests/                 unit contenuti, prerender, route, ancore, drive, camera, camper, polvere, mondo
 ```
 
-La struttura completa prevista (camera cinematografica, dialoghi, test E2E) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+La struttura completa prevista (dialoghi, test E2E, deploy) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Documentazione
 

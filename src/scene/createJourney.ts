@@ -4,7 +4,12 @@ import { ScrollDriveSource } from '../drive/ScrollDriveSource.ts';
 import type { ScrollJourney } from '../scroll/ScrollJourney.ts';
 import { createCarAnimator } from './car/animateCar.ts';
 import { createCar } from './car/createCar.ts';
-import { createCameraRig, measureSafeFraction, type CameraViewport } from './cameraRig.ts';
+import {
+  CAMERA_FRAMING,
+  createCameraRig,
+  measureSafeFraction,
+  type CameraViewport,
+} from './cameraRig.ts';
 import { createMaterials, SCENE_COLORS } from './materials.ts';
 import { resolveInitialQuality, type QualityProfile } from './quality.ts';
 import {
@@ -56,8 +61,8 @@ function prefersReducedMotion(): boolean {
  * Bootstrap della scena 3D: importata dinamicamente dopo il primo paint.
  * Monta renderer, luci, mondo (terreno, strada, scatter, landmark, atmosfera),
  * camper e polvere; il movimento segue lo scroll tramite `ScrollDriveSource` e
- * la camera follow provvisoria, dentro il loop RAF di `ScrollJourney`. Se WebGL2
- * non è disponibile lascia visibile la tavola SVG e non registra nulla.
+ * la camera cinematografica per tappa, dentro il loop RAF di `ScrollJourney`.
+ * Se WebGL2 non è disponibile lascia visibile la tavola SVG e non registra nulla.
  */
 export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle {
   const root = options.root ?? document;
@@ -202,15 +207,27 @@ export function createJourney(options: CreateJourneyOptions = {}): JourneyHandle
         return;
       }
       const overlay = readOverlay();
-      const safeFraction = overlay ? measureSafeFraction(width, readRem()) : 0.5;
-      const key = `${width}x${height}:${overlay ? 'overlay' : 'compact'}:${safeFraction.toFixed(4)}`;
+      const rem = readRem();
+      const safeFraction = overlay
+        ? measureSafeFraction(width, rem, CAMERA_FRAMING.panelWidthRem)
+        : 0.5;
+      const wideSafeFraction = overlay
+        ? measureSafeFraction(width, rem, CAMERA_FRAMING.panelWideWidthRem)
+        : 0.5;
+      const key = `${width}x${height}:${overlay ? 'overlay' : 'compact'}:${safeFraction.toFixed(4)}:${wideSafeFraction.toFixed(4)}`;
       if (!force && key === viewportKey) {
         return;
       }
       if (key !== viewportKey) {
         viewportKey = key;
         resizeRenderer(renderer, camera, width, height, quality.maxPixelRatio);
-        const viewport: CameraViewport = { width, height, overlay, safeFraction };
+        const viewport: CameraViewport = {
+          width,
+          height,
+          overlay,
+          safeFraction,
+          wideSafeFraction,
+        };
         rig.setViewport(viewport);
       }
       if (!contextLost) {

@@ -82,6 +82,7 @@ export class ScrollDriveSource implements DriveSource {
       acceleration: 0,
       steering: 0,
       progress: this.progress,
+      targetProgress: this.progress,
     };
     this.writePose();
   }
@@ -107,6 +108,7 @@ export class ScrollDriveSource implements DriveSource {
       this.acceleration = 0;
       this.steering = 0;
       this.settled = true;
+      this.frame.targetProgress = target;
       this.writePose();
       return this.frame;
     }
@@ -177,6 +179,7 @@ export class ScrollDriveSource implements DriveSource {
     this.frame.acceleration = this.acceleration;
     this.frame.steering = this.steering;
     this.frame.progress = this.progress;
+    this.frame.targetProgress = target;
     this.settled =
       this.progress === target &&
       this.velocity === 0 &&

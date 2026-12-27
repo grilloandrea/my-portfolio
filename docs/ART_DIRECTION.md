@@ -47,10 +47,17 @@ Deve risultare solare, editoriale e riconoscibile; il camper compatto è il filo
 
 ## Scena 3D
 
-- **Stato #7:** scena WebGL2 con strada in tre mesh (superficie crema `#efe1c9` sfumata sui bordi, spalle in terra battuta `#b9a382`–`#a68f6f` con bordo infossato, tratteggio `#927f63`), terreno low-poly a facce piatte con rilievo collinare e piazzole ellittiche in pietra chiara, camper compatto procedurale, polvere pooled, landmark delle cinque tappe, scatter seeded, nuvole e camera follow provvisoria. In alta: 13 mesh di mondo, 27.608 triangoli (37.504 con camper, 39.584 con polvere piena), 40–41 draw call di scena (~67–68 col shadow pass). La Tavola 01 resta il fallback e sfuma in 420ms al primo frame riuscito.
+- **Stato #8:** scena WebGL2 con strada in tre mesh (superficie crema `#efe1c9` sfumata sui bordi, spalle in terra battuta `#b9a382`–`#a68f6f` con bordo infossato, tratteggio `#927f63`), terreno low-poly a facce piatte con rilievo collinare e piazzole ellittiche in pietra chiara, camper compatto procedurale, polvere pooled, landmark delle cinque tappe, scatter seeded, nuvole e camera cinematografica per tappa. In alta: 13 mesh di mondo, 27.608 triangoli (37.504 con camper, 39.584 con polvere piena), 40–41 draw call di scena (~67–68 col shadow pass). La Tavola 01 resta il fallback e sfuma in 420ms al primo frame riuscito.
 - **Cielo e luce:** sfondo e nebbia `#dfe8e1` (`--color-sky-soft`), sole direzionale caldo `#ffe2ba` intensità 2.3 da sinistra-retro, hemisphere cielo `#d9e7e2` / terra `#cbb28c` intensità 0.92; ACES Filmic esposizione 1.0, output sRGB; ombre PCF (mappa 2048 high / 1024 medium, assenti in low), shadow camera orto derivata dal bounds.
 - **Materiali:** `MeshStandardMaterial` senza bloom, SSAO o post-processing; mondo opaco (roughness 0.82–1.0, metalness 0), camper satinato (dettagli in “Camper”). Terreno con colori per vertice (prato `#a9bc90`, salvia `#7d997a`, profondo `#63826c`, paglia `#d8c08a`, sabbia `#d2bb95` vicino a strada e piazzole) e `flatShading`; strada e spalle con colori per vertice (superficie liscia, spalle flat); landmark in un unico materiale opaco con colori per vertice (`flatShading`), vetri/vetrate in mesh separata satinata; nuvole crema `#fffaf0` con emissive caldo `#f4ecdc` (0.36) per non scurire i sottosuoli.
-- **Camera (#4–#5):** FOV 38 fisso, near 0.1, far 420. Dal #5 follow provvisoria e riutilizzabile (`cameraRig.ts`): vista posteriore/laterale rialzata sul punto a `DriveFrame.progress`, stessi parametri del #4 sulla tappa hero, soggetto nella metà opposta al pannello su desktop (≥68rem) e vista più alta e centrata su mobile; tra tappe con pannelli alterni il lato camera scivola con smorzamento 5.5/s (snap in reduced motion). Shot per tappa, lookahead e composizione definitiva: #8.
+- **Camera (#4–#8):** FOV 38 fisso, near 0.1, far 420, nessun post-processing, zoom o shake. Dal #8 `cameraRig.ts` usa `CAMERA_SHOTS` (uno per landmark, varianti overlay e compact) e `CAMERA_FRAMING`; lo shot è derivato da `layout` (lato pannello e safe area) e fuso tra tappe con smoothstep; smorzamento esponenziale λ 3.6/s indipendente dal frame rate, `snap` a init/resize/reduced motion.
+- **Breakpoint e composizione:** desktop ≥68rem (overlay): pannello 41rem (Progetti 46rem effettivi), camera sul lato del pannello (`left` → sinistra, `right` → destra), pan di safe area (`safeAim` 0.5–0.8) e arretramento fino a 1.8× su viewport stretto senza cambiare FOV; camper e landmark restano nella metà opposta al testo. Mobile/tablet <68rem (compact): finestra scena in alto `clamp(18rem, 42svh, 24rem)` meno header 5.25rem; camera più alta (7.4–8.9 u contro 5.6–7.4 u) e più inclinata (pitch medio ~21.7° contro ~16.3°), offset con segno lungo la strada, nessun pan.
+- **Shot per tappa (overlay / compact: back, height, lateral, lookAhead, lookUp, lookSide, safeAim):**
+  - **00 Inizio — gate:** establishing largo oltre l'arco, 14.6/6.8/4.2/4.2/2.4/0/0.5 — vista alta centrale 12.6/7.4/−1.2/5.9/0.45/1.1.
+  - **01 Profilo — studio:** tre quarti rialzato sullo studio, 12.2/7.4/4.3/5.2/0.4/0.4/0.7 — 12.8/8.0/−0.4/5.8/0.45/0.5.
+  - **02 Esperienze — depot:** 12.2/5.6/4.0/4.8/1.3/0.8/0.6 — 12.9/8.1/−0.1/4.3/1.0/0.7.
+  - **03 Progetti — pavilion:** 12.8/5.6/4.3/8.2/0.4/0.1/0.7 — 13.0/7.5/−0.4/6.4/0.5/0.9.
+  - **04 Contatti — lookout:** 11.5/6.1/3.6/5.4/0.5/0/0.6 — 13.4/8.9/1.3/6.0/0.4/−0.4.
 - **Landmark e atmosfera (#7):** cinque landmark low-poly originali, uno per tappa, ciascuno su una piazzola ellittica in pietra con cartello numerato e bandiera:
   - **00 · Inizio — gate:** arco d'ingresso sulla strada con piloni in intonaco crema, fasce e coronamento terracotta, medaglioni tondi, cipressi scuri ai lati, pietra miliare con cappello terracotta e bandiera terracotta.
   - **01 · Profilo — studio:** casetta in intonaco crema con zoccolo in pietra, tetto a due falde salvia, comignolo, vetrata a quattro riquadri con infissi crema, porta terracotta con pensilina salvia, oblò sulle testate, vasi con arbusti e bandiera salvia.
@@ -71,9 +78,8 @@ Deve risultare solare, editoriale e riconoscibile; il camper compatto è il filo
 
 ## Camera e movimento
 
-- FOV fisso 38°; dal #5 follow provvisorio posteriore/laterale rialzato con lato smorzato; dal #8 shot per tappa con lookahead.
-- Shot di tappa derivati da `layout`: macchina/landmark nella metà opposta al testo; mobile con vista più alta.
-- Smorzamento indipendente dal frame rate; niente shake, zoom o FOV animato.
+- FOV fisso 38°, nessuno zoom/shake/post-processing; shot per tappa sopra, FOV mai animato.
+- Composizione: camper e landmark nella safe area opposta al testo su desktop ≥68rem; su <68rem vista più alta nella finestra scena superiore. Lo shot segue `targetProgress` (scroll/layout già nella tappa), la posa segue il camper smorzato: durante rotella, reverse e salti menu il camper resta inquadrato e non oscilla.
 - UI: hover −2px + ombra lieve; reveal future opacità + ≤24px, una volta, stagger breve; easing `cubic-bezier(.22,1,.36,1)`, 320–450ms.
 - `prefers-reduced-motion`: niente Lenis, smooth scroll o inerzia 3D; drive, camper e camera si agganciano al target, ancore istantanee; niente reveal, polvere, nuvole in moto, chiome o bandiere oscillanti (posa base a tempo 0); shot statici per tappa.
 
@@ -83,4 +89,4 @@ Vietati: nero cosmico, gradienti viola/blu, neon, glow; glassmorphism e backdrop
 
 ## QA visivo
 
-Viewport: 1440×900, 1280×720, 768×1024, 390×844, 360×800. Verifica: gerarchia, contrasto, overflow, testo selezionabile, focus, scene leggibili, nessuna sovrapposizione testo-scena, console pulita.
+Viewport: 1440×900, 1366×768, 1280×720, 768×1024, 390×844, 360×800. Verifica: gerarchia, contrasto, overflow, testo selezionabile, focus, scene leggibili, nessuna sovrapposizione testo-scena, console pulita.

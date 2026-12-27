@@ -17,6 +17,12 @@ export interface DriveFrame {
   steering: number;
   /** Progresso ad arco di curva (0..1). */
   progress: number;
+  /**
+   * Progresso (0..1) richiesto dallo scroll, non smorzato. Opzionale per i
+   * DriveFrame sintetici: la camera lo usa per comporre lo shot insieme al
+   * layout corrente della UI, mentre posa e movimento restano su `progress`.
+   */
+  targetProgress?: number;
 }
 
 /** Sorgente di movimento del veicolo: V1 usa solo `ScrollDriveSource`. */
