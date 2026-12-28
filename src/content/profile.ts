@@ -62,6 +62,6 @@ export const profile = {
     github: null,
     linkedin: 'https://www.linkedin.com/in/andrea-grillo-mi/',
   },
-  siteUrl: null,
+  siteUrl: 'https://grilloandrea.github.io/my-portfolio/',
   cvUrl: 'cv/cv.pdf',
 } as const satisfies Profile;

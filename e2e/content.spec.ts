@@ -36,9 +36,26 @@ test.describe('contenuti reali, CV, metadati e licenze', () => {
       'Andrea Grillo — Junior Software Developer',
     );
     await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'it_IT');
-    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
-    await expect(page.locator('meta[property="og:url"]')).toHaveCount(0);
-    await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://grilloandrea.github.io/my-portfolio/',
+    );
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      'https://grilloandrea.github.io/my-portfolio/',
+    );
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      'content',
+      'https://grilloandrea.github.io/my-portfolio/og.png',
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      'content',
+      'summary_large_image',
+    );
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
+      'content',
+      'https://grilloandrea.github.io/my-portfolio/og.png',
+    );
 
     const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
     expect(jsonLd).not.toBeNull();
@@ -48,6 +65,8 @@ test.describe('contenuti reali, CV, metadati e licenze', () => {
     expect(person.jobTitle).toBe('Junior Software Developer');
     expect(person.email).toBe('andreagrillo23122004@gmail.com');
     expect(person.sameAs).toEqual(['https://www.linkedin.com/in/andrea-grillo-mi/']);
+    expect(person.url).toBe('https://grilloandrea.github.io/my-portfolio/');
+    expect(person.image).toBe('https://grilloandrea.github.io/my-portfolio/og.png');
 
     const ogResponse = await page.request.get('/og.png');
     expect(ogResponse.status()).toBe(200);
@@ -59,6 +78,19 @@ test.describe('contenuti reali, CV, metadati e licenze', () => {
       return { width: image.naturalWidth, height: image.naturalHeight };
     });
     expect(dimensions).toEqual({ width: 1200, height: 630 });
+
+    const sitemapResponse = await page.request.get('/sitemap.xml');
+    expect(sitemapResponse.status()).toBe(200);
+    expect(sitemapResponse.headers()['content-type']).toContain('xml');
+    expect(await sitemapResponse.text()).toContain(
+      '<loc>https://grilloandrea.github.io/my-portfolio/</loc>',
+    );
+
+    const robotsResponse = await page.request.get('/robots.txt');
+    expect(robotsResponse.status()).toBe(200);
+    expect(await robotsResponse.text()).toContain(
+      'Sitemap: https://grilloandrea.github.io/my-portfolio/sitemap.xml',
+    );
   });
 
   test('licenze distribuite in dist/licenses e contenuti senza placeholder', async ({ page }) => {

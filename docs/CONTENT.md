@@ -13,7 +13,7 @@ Tutti i testi e i dati vivono in `src/content/`. La UI e la scena leggono gli st
 | `journey.ts`    | 5 tappe del sentiero: hero, about, experience, projects, contact                                                        |
 | `index.ts`      | Export unico, `content`, `validateContent`, `assertContentValid`, `ContentValidationError`                              |
 
-Contenuti reali #13: **Andrea Grillo**, Junior Software Developer, Arluno (MI), email e LinkedIn dal CV, CV in `public/cv/cv.pdf`; GitHub e `siteUrl` restano `null`. I progetti sono **Arbiter Desk** (`app`), **IT Helpdesk** (`web-app`, in evidenza, demo Render) e **R.M.P** (`web-app`). `rmp-03.jpg` è un sorgente verticale non utilizzato e non pubblicato.
+Contenuti reali #13: **Andrea Grillo**, Junior Software Developer, Arluno (MI), email e LinkedIn dal CV, CV in `public/cv/cv.pdf`; GitHub resta `null`, `siteUrl` è `https://grilloandrea.github.io/my-portfolio/`. I progetti sono **Arbiter Desk** (`app`), **IT Helpdesk** (`web-app`, in evidenza, demo Render) e **R.M.P** (`web-app`). `rmp-03.jpg` è un sorgente verticale non utilizzato e non pubblicato.
 
 ## Esempi minimi
 
@@ -71,7 +71,7 @@ Lo schema completo e i vincoli stanno in `src/content/types.ts` e `src/content/i
 - **Categoria nuova:** estendi `PROJECT_CATEGORIES` e `PROJECT_CATEGORY_LABELS` in `types.ts`; i filtri si generano dai dati.
 - **Esperienza:** aggiungi un oggetto a `experience.ts`; `id` univoco in kebab-case; date come stringa leggibile italiana; `highlights` e `stack` sono opzionali, se presenti non possono essere vuoti.
 - **Tappa:** inserisci uno stop prima di `contact`, con landmark tra `gate`, `studio`, `depot`, `pavilion`, `lookout` e `kind`/`layout`/`accent` validi. `hero` resta primo, `contact` ultimo.
-- **Profilo/link:** modifica `profile.ts`. Email, social e `siteUrl` restano `null` finché non sono reali; `socials` e `siteUrl` accettano solo URL `http(s)`, l'email deve essere valida.
+- **Profilo/link:** modifica `profile.ts`. Email, social e `siteUrl` restano `null` finché non sono reali; `siteUrl` è l’URL GitHub Pages di produzione (`https://grilloandrea.github.io/my-portfolio/`). `socials` e `siteUrl` accettano solo URL `http(s)`, l'email deve essere valida.
 - **CV:** copia il PDF in `public/cv/cv.pdf` e imposta `cvUrl: 'cv/cv.pdf'`; se `null`, il pulsante non appare. Percorsi asset sempre relativi a `public/`, senza slash iniziale, schema o `..`.
 - **Validazione:** `assertContentValid(content)` gira all'import di `src/content/index.ts`; `npm run test:run` deve restare verde. Aggiungi test per i nuovi casi limite.
 
@@ -92,9 +92,10 @@ Lo schema completo e i vincoli stanno in `src/content/types.ts` e `src/content/i
 
 ## SEO, social card e pubblicazione
 
-- `siteUrl` in `profile.ts` è l'unica fonte per canonical, `og:url`, `og:image` assoluto, JSON-LD `url`/`image` e sitemap: resta `null` finché il dominio non è confermato; aggiornalo all'URL GitHub Pages reale in #14. `src/config.ts` gestisce `BASE_PATH` e `assetUrl`.
+- `siteUrl` in `profile.ts` è l'unica fonte per canonical, `og:url`, `og:image` assoluto, JSON-LD `url`/`image` e sitemap: è valorizzato con l’URL GitHub Pages reale (`https://grilloandrea.github.io/my-portfolio/`); aggiornalo se cambia il dominio o il nome del repository. `src/config.ts` gestisce `BASE_PATH` e `assetUrl`.
 - `renderHeadTags` emette title, description, robots `index, follow`, Open Graph, Twitter card e JSON-LD `Person`; canonical, URL social assoluti e sitemap compaiono solo con `siteUrl`. `vite.config.ts` emette `sitemap.xml` in build solo in quel caso.
 - `public/og.png` (1200×630) è generata localmente da `npm run og` (`scripts/capture-og.mjs`, Playwright, font self-hosted e Tavola 01); va rigenerata se cambiano nome, ruolo o progetti.
+- `public/robots.txt` contiene la riga `Sitemap: https://grilloandrea.github.io/my-portfolio/sitemap.xml`; aggiornala insieme a `siteUrl`.
 - `npm run build` esegue `scripts/copy-licenses.mjs` e copia `THIRD_PARTY_NOTICES.md` e le licenze dirette in `dist/licenses/`.
 - Prima della release cerca `example.com`, “Andrea Rossi”, `TODO` e URL placeholder: ogni residuo va approvato esplicitamente.
 

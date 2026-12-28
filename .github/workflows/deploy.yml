@@ -1,0 +1,83 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build produzione
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Calcola VITE_BASE
+        id: base
+        shell: bash
+        run: |
+          owner="${GITHUB_REPOSITORY%%/*}"
+          repo="${GITHUB_REPOSITORY##*/}"
+          if [ "${repo,,}" = "${owner,,}" ]; then
+            base="/"
+          else
+            base="/${repo}/"
+          fi
+          echo "value=${base}" >> "$GITHUB_OUTPUT"
+
+      - name: Installa dipendenze
+        run: npm ci
+
+      - name: Build produzione
+        env:
+          VITE_BASE: ${{ steps.base.outputs.value }}
+        run: npm run build
+
+      - name: Verifica base path nella build
+        env:
+          VITE_BASE: ${{ steps.base.outputs.value }}
+        run: |
+          test -f dist/index.html
+          test -s dist/sitemap.xml
+          grep -Fq "href=\"${VITE_BASE}assets/" dist/index.html
+          grep -Fq "href=\"${VITE_BASE}cv/cv.pdf\"" dist/index.html
+          grep -Fq "Sitemap: https://" dist/robots.txt
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

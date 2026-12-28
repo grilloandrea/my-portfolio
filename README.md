@@ -2,7 +2,7 @@
 
 Portfolio personale con un diorama 3D low-poly guidato dallo scroll: un camper compatto percorre un sentiero tra tappe editoriali (intro, profilo, esperienze, progetti, contatti), tra piazzole, landmark, boschi, rocce/nuvole e polvere. I testi restano HTML accessibile e leggibile anche senza WebGL.
 
-**Stato:** #13 completato — contenuti reali di Andrea Grillo, tre progetti (Arbiter Desk, IT Helpdesk, R.M.P), CV scaricabile, SEO/Open Graph/JSON-LD, social card `public/og.png`, licenze in `dist/licenses` e build verificata. Restano `siteUrl` null (canonical, URL social assoluti e sitemap si attivano al #14) e il deploy GitHub Pages. Prossimo: #14 deploy e verifica live.
+**Stato:** #14 completato — portfolio pubblicato su GitHub Pages all’URL https://grilloandrea.github.io/my-portfolio/ con `siteUrl` reale, canonical/Open Graph/JSON-LD assoluti, `sitemap.xml`, `robots.txt` con Sitemap, CV, licenze e workflow di deploy verificato. V1 completata.
 
 ## Requisiti
 
@@ -47,14 +47,14 @@ Apri l'URL stampato da Vite (di solito `http://localhost:5173`).
 - **Unit (Vitest):** 110 test su contenuti, prerender, SEO/JSON-LD/sitemap, media lazy, dialoghi, motion, qualità/adattamento, route, ancore, drive, camera, camper, polvere e mondo.
 - **E2E (Playwright):** 18 scenari × 2 progetti (`desktop` 1440×900 e `mobile` 390×844 touch) su navigazione/ancore, filtri progetto, dialoghi con focus/scroll lock/deep link/cronologia, reduced motion anche live, assenza WebGL con fallback, Save-Data con caricamento esplicito, download CV, metadati/social card, licenze, console pulita e overflow orizzontale. axe-core è iniettato con `page.addScriptTag`: zero violazioni serie/critiche (osservate zero violazioni totali) su pagina e dialogo.
 - **Lighthouse:** emulazione mobile di default, report locali; punteggi, metriche e deviazioni motivate sono in [`docs/STATUS.md`](docs/STATUS.md). SEO ora supera il target (100); resta la sola deviazione performance per la variabilità headless.
-- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) su push `main`, pull request e manuale: Node da `.nvmrc`, `npm ci`, `npx playwright install --with-deps chromium`, typecheck, lint, lint:css, format:check, test unitari, build, E2E, Lighthouse e upload dei report.
+- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) su push `main`, pull request e manuale: Node da `.nvmrc`, `npm ci`, `npx playwright install --with-deps chromium`, typecheck, lint, lint:css, format:check, test unitari, build, E2E, Lighthouse e upload dei report. Il deploy è in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
 
 ## Struttura
 
 ```text
 AGENTS.md              entrypoint e regole per agenti
 docs/                  architettura, arte, contenuti, stato
-.github/workflows/     ci.yml (verifica completa + report)
+.github/workflows/     ci.yml (verifica completa + report), deploy.yml (GitHub Pages)
 e2e/                   support (console guard, axe), smoke, navigation, projects, motion-resilience, content, a11y
 scripts/               lighthouse.mjs, capture-og.mjs, copy-licenses.mjs
 public/                favicon.svg, robots.txt, og.png, cv/cv.pdf, media/projects/*.webp
@@ -72,7 +72,7 @@ vite.config.ts         alias "@", plugin prerender e sitemap, split chunk three,
 tests/                 unit contenuti, prerender/SEO, deep link, media lazy, motion, qualità/adattamento, route, ancore, drive, camera, camper, polvere, mondo
 ```
 
-La struttura completa prevista (deploy) è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+La struttura completa è in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Documentazione
 
@@ -85,7 +85,13 @@ La struttura completa prevista (deploy) è in [`docs/ARCHITECTURE.md`](docs/ARCH
 
 ## Deploy
 
-Previsto su GitHub Pages con GitHub Actions e base path calcolato dalla repository: workflow di deploy, `siteUrl` reale, canonical/OG assoluti e sitemap saranno aggiunti nel Prompt #14. La CI di verifica è già in `.github/workflows/ci.yml`.
+Il sito è pubblicato su GitHub Pages: https://grilloandrea.github.io/my-portfolio/
+
+- **Workflow:** [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) parte su push `main` o manualmente da Actions → Deploy → Run workflow.
+- **Base path:** il workflow calcola `VITE_BASE` (`/` per user/organization site, `/<repo>/` per project site; qui `/my-portfolio/`), esegue `npm ci` e `npm run build`, verifica gli URL con base nella build, poi usa `actions/configure-pages`, `actions/upload-pages-artifact` e `actions/deploy-pages` nell’ambiente `github-pages`.
+- **Permessi:** `contents: read` nel job di build; `pages: write` e `id-token: write` solo nel job di deploy; concorrenza `pages` con `cancel-in-progress: false`.
+- **Configurazione GitHub:** Settings → Pages → Source = GitHub Actions (già attivo). Dopo il push attendere la run Deploy e verificare l’URL live.
+- **SEO:** `profile.siteUrl` in `src/content/profile.ts` e `public/robots.txt` puntano all’URL di produzione; canonical, Open Graph, JSON-LD e `sitemap.xml` sono generati in build.
 
 ## Licenze
 

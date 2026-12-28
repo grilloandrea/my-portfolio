@@ -390,21 +390,57 @@ describe('injectPortfolioHtml e head', () => {
       '<meta property="og:title" content="Andrea Grillo — Junior Software Developer" />',
     );
     expect(html).toContain('<meta property="og:locale" content="it_IT" />');
-    expect(html).toContain('<meta name="twitter:card" content="summary" />');
+    expect(html).toContain(
+      '<link rel="canonical" href="https://grilloandrea.github.io/my-portfolio/" />',
+    );
+    expect(html).toContain(
+      '<meta property="og:url" content="https://grilloandrea.github.io/my-portfolio/" />',
+    );
+    expect(html).toContain(
+      '<meta property="og:image" content="https://grilloandrea.github.io/my-portfolio/og.png" />',
+    );
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(html).toContain(
+      '<meta name="twitter:image" content="https://grilloandrea.github.io/my-portfolio/og.png" />',
+    );
     expect(html).toContain('<script type="application/ld+json">');
     expect(html).toContain('"@type":"Person"');
     expect(html).toContain('"name":"Andrea Grillo"');
     expect(html).toContain('"email":"andreagrillo23122004@gmail.com"');
     expect(html).toContain('"sameAs":["https://www.linkedin.com/in/andrea-grillo-mi/"]');
-    expect(html).not.toContain('rel="canonical"');
-    expect(html).not.toContain('property="og:url"');
-    expect(html).not.toContain('property="og:image"');
-    expect(html).not.toContain('name="twitter:image"');
+    expect(html).toContain('"url":"https://grilloandrea.github.io/my-portfolio/"');
+    expect(html).toContain('"image":"https://grilloandrea.github.io/my-portfolio/og.png"');
     expect(html).toContain('<header class="site-header"');
     expect(renderHeadTags(content)).toContain('Andrea Grillo');
+    expect(renderSitemap(content)).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        '  <url>',
+        '    <loc>https://grilloandrea.github.io/my-portfolio/</loc>',
+        '  </url>',
+        '</urlset>',
+        '',
+      ].join('\n'),
+    );
   });
 
   it('attiva canonical, Open Graph assoluto, JSON-LD url/image e sitemap solo con siteUrl', () => {
+    const withoutSite: PortfolioContent = {
+      ...content,
+      profile: { ...profile, siteUrl: null },
+    };
+    const headWithoutSite = renderHeadTags(withoutSite);
+
+    expect(headWithoutSite).not.toContain('rel="canonical"');
+    expect(headWithoutSite).not.toContain('property="og:url"');
+    expect(headWithoutSite).not.toContain('property="og:image"');
+    expect(headWithoutSite).not.toContain('name="twitter:image"');
+    expect(headWithoutSite).toContain('<meta name="twitter:card" content="summary" />');
+    expect(headWithoutSite).not.toContain('"url":');
+    expect(headWithoutSite).not.toContain('"image":');
+    expect(renderSitemap(withoutSite)).toBeNull();
+
     const withSite: PortfolioContent = {
       ...content,
       profile: { ...profile, siteUrl: 'https://portfolio.example.org/my-portfolio' },
@@ -440,7 +476,6 @@ describe('injectPortfolioHtml e head', () => {
         '',
       ].join('\n'),
     );
-    expect(renderSitemap(content)).toBeNull();
   });
 
   it('fallisce se il template perde i segnaposto', () => {

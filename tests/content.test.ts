@@ -53,7 +53,7 @@ describe('modello contenuti', () => {
     expect(profile.contacts.email).toBe('andreagrillo23122004@gmail.com');
     expect(profile.socials.github).toBeNull();
     expect(profile.socials.linkedin).toBe('https://www.linkedin.com/in/andrea-grillo-mi/');
-    expect(profile.siteUrl).toBeNull();
+    expect(profile.siteUrl).toBe('https://grilloandrea.github.io/my-portfolio/');
     expect(profile.cvUrl).toBe('cv/cv.pdf');
 
     const links = Object.fromEntries(projects.map((project) => [project.slug, project.links]));
