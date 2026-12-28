@@ -15,7 +15,7 @@ test.describe('progetti: filtri, dialoghi e deep link', () => {
     const count = page.locator('[data-project-count]');
     const grid = page.locator('[data-project-grid]');
     await expect(group).toBeVisible();
-    await expect(count).toHaveText('4 progetti personali · 2 in evidenza');
+    await expect(count).toHaveText('3 progetti personali · 1 in evidenza');
 
     for (const filter of CATEGORY_FILTERS) {
       const button = group.locator(`[data-project-filter="${filter.value}"]`);
@@ -34,14 +34,17 @@ test.describe('progetti: filtri, dialoghi e deep link', () => {
           'aria-pressed',
           'false',
         );
-        await expect(page.locator(`[data-project-card="${other.slug}"]`)).toBeHidden();
       }
-
-      await expect(page.locator(`[data-project-card="${filter.slug}"]`)).toBeVisible();
+      for (const slug of filter.hidden) {
+        await expect(page.locator(`[data-project-card="${slug}"]`)).toBeHidden();
+      }
+      for (const slug of filter.visible) {
+        await expect(page.locator(`[data-project-card="${slug}"]`)).toBeVisible();
+      }
       await expect(grid).toHaveAttribute('data-filter', filter.value);
       await expect(grid).toHaveAttribute('data-empty', 'false');
       await expect(page.locator('[data-project-empty]')).toBeHidden();
-      await expect(count).toHaveText(`1 di 4 progetti · ${filter.label}`);
+      await expect(count).toHaveText(filter.count);
     }
 
     await group.locator('[data-project-filter="all"]').click();
@@ -53,15 +56,15 @@ test.describe('progetti: filtri, dialoghi e deep link', () => {
       await expect(page.locator(`[data-project-card="${slug}"]`)).toBeVisible();
     }
     await expect(grid).toHaveAttribute('data-filter', 'all');
-    await expect(count).toHaveText('4 progetti personali · 2 in evidenza');
+    await expect(count).toHaveText('3 progetti personali · 1 in evidenza');
 
-    const keyboardButton = group.locator('[data-project-filter="tool"]');
+    const keyboardButton = group.locator('[data-project-filter="app"]');
     await keyboardButton.focus();
     await page.keyboard.press('Space');
     await expect(keyboardButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-project-card="scaletta"]')).toBeVisible();
-    await expect(page.locator('[data-project-card="trame"]')).toBeHidden();
-    await expect(count).toHaveText('1 di 4 progetti · Strumento');
+    await expect(page.locator('[data-project-card="arbiter-desk"]')).toBeVisible();
+    await expect(page.locator('[data-project-card="it-helpdesk"]')).toBeHidden();
+    await expect(count).toHaveText('1 di 3 progetti · App');
   });
 
   test('dialogo progetto: apertura, focus, scroll lock, dimensioni, chiusura e ripristino', async ({
@@ -70,7 +73,7 @@ test.describe('progetti: filtri, dialoghi e deep link', () => {
     await page.goto('/');
     await waitForSceneReady(page);
 
-    const slug = 'taccuino-di-viaggio';
+    const slug = 'arbiter-desk';
     const trigger = page.locator(`[data-project-card="${slug}"] [data-project-open]`);
     const dialog = page.locator(`dialog[data-project-dialog="${slug}"]`);
     const closeButton = dialog.locator('[data-project-close]');
@@ -83,12 +86,14 @@ test.describe('progetti: filtri, dialoghi e deep link', () => {
     await expect(page).toHaveURL(new RegExp(`\\?progetto=${slug}$`));
     await expect(page.locator('html')).toHaveClass(/is-scroll-locked/);
     await expect(closeButton).toBeFocused();
-    await expect(dialog.locator('.project-dialog__title')).toHaveText('Taccuino di viaggio');
-    await expect(dialog.locator('.project-dialog__links-note')).toHaveText(
-      'Demo e codice non pubblici al momento.',
+    await expect(dialog.locator('.project-dialog__title')).toHaveText('Arbiter Desk');
+    await expect(dialog.locator('.project-dialog__links-note')).toHaveCount(0);
+    await expect(dialog.locator('a[href]')).toHaveCount(1);
+    await expect(dialog.locator('a[href]')).toHaveAttribute(
+      'href',
+      'https://github.com/grilloandrea/arbiter-desk',
     );
-    await expect(dialog.locator('a[href]')).toHaveCount(0);
-    await expect(dialog.locator('figure svg')).toBeVisible();
+    await expect(dialog.locator('figure img').first()).toBeVisible();
 
     const box = await dialog.boundingBox();
     const viewport = page.viewportSize();
@@ -127,13 +132,14 @@ test.describe('progetti: filtri, dialoghi e deep link', () => {
   });
 
   test('deep link valido, parametro sconosciuto e pulizia URL', async ({ page }) => {
-    await page.goto('/?progetto=scaletta');
-    const dialog = page.locator('dialog[data-project-dialog="scaletta"]');
+    await page.goto('/?progetto=it-helpdesk');
+    const dialog = page.locator('dialog[data-project-dialog="it-helpdesk"]');
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('.project-dialog__title')).toHaveText('Scaletta');
-    await expect(page).toHaveURL(/\?progetto=scaletta$/);
+    await expect(dialog.locator('.project-dialog__title')).toHaveText('IT Helpdesk');
+    await expect(page).toHaveURL(/\?progetto=it-helpdesk$/);
     await expect(dialog.locator('[data-project-close]')).toBeFocused();
     await expect(page.locator('html')).toHaveClass(/is-scroll-locked/);
+    await expect(dialog.locator('a[href]')).toHaveCount(2);
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -150,14 +156,14 @@ test.describe('progetti: filtri, dialoghi e deep link', () => {
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     await expect(page).not.toHaveURL(/progetto=/);
-    await expect(page.locator('[data-project-card]')).toHaveCount(4);
+    await expect(page.locator('[data-project-card]')).toHaveCount(3);
   });
 
   test('cronologia: indietro chiude il dialogo, avanti lo riapre', async ({ page }) => {
     await page.goto('/');
     await waitForSceneReady(page);
 
-    const slug = 'trame';
+    const slug = 'rmp';
     const trigger = page.locator(`[data-project-card="${slug}"] [data-project-open]`);
     const dialog = page.locator(`dialog[data-project-dialog="${slug}"]`);
     await trigger.scrollIntoViewIfNeeded();

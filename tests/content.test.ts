@@ -12,10 +12,10 @@ import {
 import type { PortfolioContent } from '@/content/types';
 
 describe('modello contenuti', () => {
-  it('espone cinque tappe, quattro progetti, tre esperienze e competenze raggruppate', () => {
-    expect(profile.name).toBe('Andrea Rossi');
+  it('espone cinque tappe, tre progetti, tre esperienze e competenze raggruppate', () => {
+    expect(profile.name).toBe('Andrea Grillo');
     expect(experiences).toHaveLength(3);
-    expect(projects).toHaveLength(4);
+    expect(projects).toHaveLength(3);
     expect(stops).toHaveLength(5);
     expect(profile.skills.length).toBeGreaterThanOrEqual(3);
 
@@ -37,11 +37,10 @@ describe('modello contenuti', () => {
       'pavilion',
       'lookout',
     ]);
-    expect(projects.map((project) => project.category)).toEqual([
-      'web-app',
-      'tool',
-      'app',
-      'experiment',
+    expect(projects.map((project) => project.slug)).toEqual(['arbiter-desk', 'it-helpdesk', 'rmp']);
+    expect(projects.map((project) => project.category)).toEqual(['app', 'web-app', 'web-app']);
+    expect(projects.filter((project) => project.featured).map((project) => project.slug)).toEqual([
+      'it-helpdesk',
     ]);
   });
 
@@ -50,17 +49,26 @@ describe('modello contenuti', () => {
     expect(() => assertContentValid(content)).not.toThrow();
   });
 
-  it('non inventa link, social, sito o CV', () => {
-    expect(profile.contacts.email).toBeNull();
+  it('espone solo link e recapiti reali', () => {
+    expect(profile.contacts.email).toBe('andreagrillo23122004@gmail.com');
     expect(profile.socials.github).toBeNull();
-    expect(profile.socials.linkedin).toBeNull();
+    expect(profile.socials.linkedin).toBe('https://www.linkedin.com/in/andrea-grillo-mi/');
     expect(profile.siteUrl).toBeNull();
-    expect(profile.cvUrl).toBeNull();
+    expect(profile.cvUrl).toBe('cv/cv.pdf');
 
-    for (const project of Object.values(projects)) {
-      expect(project.links.live).toBeNull();
-      expect(project.links.github).toBeNull();
-    }
+    const links = Object.fromEntries(projects.map((project) => [project.slug, project.links]));
+    expect(links['arbiter-desk']).toEqual({
+      live: null,
+      github: 'https://github.com/grilloandrea/arbiter-desk',
+    });
+    expect(links['it-helpdesk']).toEqual({
+      live: 'https://it-helpdesk-portfolio-2026.onrender.com',
+      github: 'https://github.com/grilloandrea/IT-Helpdesk',
+    });
+    expect(links.rmp).toEqual({
+      live: null,
+      github: 'https://github.com/grilloandrea/rmp-mini-dam',
+    });
   });
 
   it('usa testi editoriali specifici senza segnaposto generici', () => {
@@ -68,7 +76,7 @@ describe('modello contenuti', () => {
       ...profile.bio,
       ...stops.flatMap((stop) => [stop.eyebrow, stop.title, stop.intro]),
       ...projects.flatMap((project) => [project.summary, project.problem, project.solution]),
-      ...experiences.flatMap((entry) => [entry.summary, ...entry.highlights]),
+      ...experiences.flatMap((entry) => [entry.summary, ...(entry.highlights ?? [])]),
     ];
 
     for (const text of editorialCopy) {
@@ -82,10 +90,10 @@ describe('modello contenuti', () => {
       ...content,
       profile: {
         ...profile,
-        contacts: { email: 'andrea.rossi@studio.it' },
+        contacts: { email: 'andrea.grillo@example.org' },
         socials: {
           github: 'https://github.com/grilloandrea',
-          linkedin: 'https://www.linkedin.com/in/andrea-rossi',
+          linkedin: 'https://www.linkedin.com/in/andrea-grillo-mi/',
         },
         siteUrl: 'https://portfolio.example.org/',
         cvUrl: 'cv/cv.pdf',
@@ -97,24 +105,24 @@ describe('modello contenuti', () => {
               media: [
                 {
                   type: 'image' as const,
-                  src: 'media/projects/taccuino-di-viaggio-01.webp',
-                  alt: 'Mappa del taccuino con tre tappe segnate',
-                  width: 1200,
-                  height: 800,
+                  src: 'media/projects/arbiter-desk-04.webp',
+                  alt: 'Area di lavoro di un torneo',
+                  width: 1920,
+                  height: 1038,
                 },
                 {
                   type: 'video' as const,
-                  src: 'media/projects/taccuino-di-viaggio-demo.mp4',
-                  poster: 'media/projects/taccuino-di-viaggio-poster.webp',
-                  alt: 'Dimostrazione del diario durante la compilazione',
-                  width: 1200,
-                  height: 800,
+                  src: 'media/projects/arbiter-desk-demo.mp4',
+                  poster: 'media/projects/arbiter-desk-poster.webp',
+                  alt: 'Dimostrazione del torneo',
+                  width: 1920,
+                  height: 1038,
                   preload: 'none' as const,
                 },
               ],
               links: {
-                live: 'https://taccuino.example.org/',
-                github: 'https://github.com/grilloandrea/taccuino',
+                live: 'https://arbiter-desk.example.org/',
+                github: 'https://github.com/grilloandrea/arbiter-desk',
               },
             }
           : project,
@@ -132,13 +140,13 @@ describe('validazione contenuti', () => {
   it('rifiuta slug di progetto duplicati', () => {
     const invalid: PortfolioContent = {
       ...content,
-      projects: [projects[0], { ...projects[1], slug: projects[0].slug }, projects[2], projects[3]],
+      projects: [projects[0], { ...projects[1], slug: projects[0].slug }, projects[2]],
     };
 
     const issues = validateContent(invalid);
     expect(issues).toContainEqual({
       path: 'projects[1].slug',
-      message: 'slug duplicato: "taccuino-di-viaggio".',
+      message: 'slug duplicato: "arbiter-desk".',
     });
     expect(() => assertContentValid(invalid)).toThrow(ContentValidationError);
   });
@@ -151,7 +159,7 @@ describe('validazione contenuti', () => {
         skills: [
           profile.skills[0],
           { ...profile.skills[1], id: profile.skills[0].id },
-          profile.skills[2],
+          ...profile.skills.slice(2),
         ],
       },
       experiences: [experiences[0], { ...experiences[1], id: experiences[0].id }, experiences[2]],
@@ -197,10 +205,10 @@ describe('validazione contenuti', () => {
       ...content,
       profile: {
         ...profile,
-        contacts: { email: 'andrea.rossi' },
+        contacts: { email: 'andrea.grillo' },
         socials: {
           github: 'javascript:alert(1)',
-          linkedin: 'https://www.linkedin.com/in/andrea-rossi',
+          linkedin: 'https://www.linkedin.com/in/andrea-grillo-mi/',
         },
         siteUrl: 'ftp://portfolio.example.org',
         cvUrl: '/cv/cv.pdf',
@@ -208,11 +216,10 @@ describe('validazione contenuti', () => {
       projects: [
         {
           ...projects[0],
-          links: { live: 'https://taccuino.example.org/', github: 'non-un-url' },
+          links: { live: 'https://arbiter-desk.example.org/', github: 'non-un-url' },
         },
         projects[1],
         projects[2],
-        projects[3],
       ],
     };
 
@@ -240,7 +247,6 @@ describe('validazione contenuti', () => {
         { ...projects[0], category: 'gioco' as never, year: 1999 },
         projects[1],
         projects[2],
-        projects[3],
       ],
       stops: [
         stops[0],
@@ -314,7 +320,6 @@ describe('validazione contenuti', () => {
         },
         { ...projects[1], media: [] },
         projects[2],
-        projects[3],
       ],
     };
 
@@ -371,12 +376,7 @@ describe('validazione contenuti', () => {
   it('raccoglie tutti gli errori in ContentValidationError', () => {
     const invalid: PortfolioContent = {
       ...content,
-      projects: [
-        projects[0],
-        { ...projects[1], slug: projects[0].slug, summary: '' },
-        projects[2],
-        projects[3],
-      ],
+      projects: [projects[0], { ...projects[1], slug: projects[0].slug, summary: '' }, projects[2]],
     };
 
     let caught: unknown;
@@ -389,8 +389,8 @@ describe('validazione contenuti', () => {
     expect(caught).toBeInstanceOf(ContentValidationError);
     if (caught instanceof ContentValidationError) {
       expect(caught.issues).toHaveLength(2);
-      expect(caught.message).toContain('projects[1].slug');
-      expect(caught.message).toContain('projects[1].summary');
+      expect(caught.issues[0]?.path).toBe('projects[1].slug');
+      expect(caught.issues[1]?.path).toBe('projects[1].summary');
     }
   });
 });

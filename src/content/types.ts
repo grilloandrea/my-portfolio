@@ -3,7 +3,7 @@ export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number];
 
 export const PROJECT_CATEGORY_LABELS = {
   'web-app': 'Web app',
-  app: 'App installabile',
+  app: 'App',
   tool: 'Strumento',
   experiment: 'Esperimento',
 } as const satisfies Readonly<Record<ProjectCategory, string>>;
@@ -99,8 +99,9 @@ export interface Experience {
   readonly period: string;
   readonly location: string;
   readonly summary: string;
-  readonly highlights: readonly string[];
-  readonly stack: readonly string[];
+  /** Dettagli factuali opzionali: il CV può non elencarli. */
+  readonly highlights?: readonly string[];
+  readonly stack?: readonly string[];
 }
 
 export interface SkillGroup {

@@ -7,9 +7,7 @@ test.describe('caricamento, struttura e scena', () => {
     await page.goto('/');
 
     await expect(page.locator('html')).toHaveAttribute('data-ready', 'true');
-    await expect(page).toHaveTitle(
-      'Andrea Rossi — Front-end developer e progettista di interfacce',
-    );
+    await expect(page).toHaveTitle('Andrea Grillo — Junior Software Developer');
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('h1')).toHaveText(
       'Interfacce chiare, anche quando il problema non lo è.',
@@ -18,8 +16,8 @@ test.describe('caricamento, struttura e scena', () => {
     for (const id of STOPS) {
       await expect(page.locator(`#${id}[data-stop="${id}"]`)).toHaveCount(1);
     }
-    await expect(page.locator('[data-project-card]')).toHaveCount(4);
-    await expect(page.locator('dialog[data-project-dialog]')).toHaveCount(4);
+    await expect(page.locator('[data-project-card]')).toHaveCount(3);
+    await expect(page.locator('dialog[data-project-dialog]')).toHaveCount(3);
     await expect(page.locator('[data-project-filters]')).toBeVisible();
     await expect(page.locator('[data-scene-load]')).toBeHidden();
     await expect(page.locator('.site-nav__link')).toHaveCount(5);

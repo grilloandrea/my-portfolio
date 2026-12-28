@@ -10,11 +10,11 @@ test.describe('accessibilità automatica (axe-core)', () => {
   test('dialogo progetto aperto senza violazioni gravi', async ({ page }) => {
     await page.goto('/');
 
-    const trigger = page.locator('[data-project-card="taccuino-di-viaggio"] [data-project-open]');
+    const trigger = page.locator('[data-project-card="arbiter-desk"] [data-project-open]');
     await trigger.scrollIntoViewIfNeeded();
     await page.waitForTimeout(800);
     await trigger.click();
-    const dialog = page.locator('dialog[data-project-dialog="taccuino-di-viaggio"]');
+    const dialog = page.locator('dialog[data-project-dialog="arbiter-desk"]');
     await expect(dialog).toBeVisible();
     await page.waitForTimeout(450);
     await runAxe(page, 'dialogo progetto');

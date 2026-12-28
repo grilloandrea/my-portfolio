@@ -8,8 +8,8 @@ test.describe('reduced motion', () => {
     await page.goto('/');
 
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
-    await expect(page.locator('[data-reveal]')).toHaveCount(18);
-    await expect(page.locator('[data-reveal][data-reveal-state="shown"]')).toHaveCount(18);
+    await expect(page.locator('[data-reveal]')).toHaveCount(17);
+    await expect(page.locator('[data-reveal][data-reveal-state="shown"]')).toHaveCount(17);
     await expect(page.locator('[data-reveal][data-reveal-state="pending"]')).toHaveCount(0);
     await expect(page.locator('[data-reveal]').first()).toHaveCSS('opacity', '1');
     const transform = await page
@@ -45,25 +45,25 @@ test.describe('reduced motion', () => {
       await page.locator('[data-reveal][data-reveal-state="pending"]').count(),
     ).toBeGreaterThan(0);
 
-    const toolFilter = page.locator('[data-project-filter="tool"]');
-    await toolFilter.click();
-    await expect(toolFilter).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-project-card="scaletta"]')).toBeVisible();
-    await expect(page.locator('[data-project-card="trame"]')).toBeHidden();
+    const appFilter = page.locator('[data-project-filter="app"]');
+    await appFilter.click();
+    await expect(appFilter).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-project-card="arbiter-desk"]')).toBeVisible();
+    await expect(page.locator('[data-project-card="it-helpdesk"]')).toBeHidden();
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     await expect(page.locator('[data-reveal][data-reveal-state="pending"]')).toHaveCount(0);
-    await expect(page.locator('[data-reveal][data-reveal-state="shown"]')).toHaveCount(18);
-    await expect(toolFilter).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-project-card="scaletta"]')).toBeVisible();
-    await expect(page.locator('[data-project-card="trame"]')).toBeHidden();
+    await expect(page.locator('[data-reveal][data-reveal-state="shown"]')).toHaveCount(17);
+    await expect(appFilter).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-project-card="arbiter-desk"]')).toBeVisible();
+    await expect(page.locator('[data-project-card="it-helpdesk"]')).toBeHidden();
 
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
-    await expect(toolFilter).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-project-card="scaletta"]')).toBeVisible();
-    await expect(page.locator('[data-project-card="trame"]')).toBeHidden();
+    await expect(appFilter).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-project-card="arbiter-desk"]')).toBeVisible();
+    await expect(page.locator('[data-project-card="it-helpdesk"]')).toBeHidden();
   });
 });
 
@@ -105,12 +105,12 @@ test.describe('resilienza e risparmio dati', () => {
       .toBeLessThan(0.1);
 
     await page.locator('[data-project-filter="app"]').click();
-    await expect(page.locator('[data-project-card="erbario-di-quartiere"]')).toBeVisible();
-    await expect(page.locator('[data-project-card="trame"]')).toBeHidden();
+    await expect(page.locator('[data-project-card="arbiter-desk"]')).toBeVisible();
+    await expect(page.locator('[data-project-card="it-helpdesk"]')).toBeHidden();
 
-    const trigger = page.locator('[data-project-card="erbario-di-quartiere"] [data-project-open]');
+    const trigger = page.locator('[data-project-card="arbiter-desk"] [data-project-open]');
     await trigger.click();
-    const dialog = page.locator('dialog[data-project-dialog="erbario-di-quartiere"]');
+    const dialog = page.locator('dialog[data-project-dialog="arbiter-desk"]');
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

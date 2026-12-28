@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/copy-licenses.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "lint": "eslint .",
@@ -17,7 +17,8 @@
     "format:check": "prettier --check .",
     "test:run": "vitest run",
     "test:e2e": "playwright test",
-    "test:lighthouse": "node scripts/lighthouse.mjs --allow=performance,seo",
+    "og": "node scripts/capture-og.mjs",
+    "test:lighthouse": "node scripts/lighthouse.mjs --allow=performance",
     "test:lighthouse:strict": "node scripts/lighthouse.mjs"
   },
   "dependencies": {

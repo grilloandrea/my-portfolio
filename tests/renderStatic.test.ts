@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { content, profile, projects, stops } from '@/content';
 import type { PortfolioContent } from '@/content/types';
 import { resolveAssetUrl } from '@/ui/assets';
-import { injectPortfolioHtml, renderHeadTags, renderStatic } from '@/ui/renderStatic';
+import { escapeHtml } from '@/ui/html';
+import {
+  injectPortfolioHtml,
+  renderHeadTags,
+  renderSitemap,
+  renderStatic,
+} from '@/ui/renderStatic';
 
 const TEMPLATE = `<!doctype html>
 <html lang="it">
@@ -41,8 +47,8 @@ describe('renderStatic', () => {
     expect(sectionIds).toHaveLength(5);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toContain('<h1 class="stop__title" id="stop-hero-title">');
-    expect(html).toContain('Andrea Rossi');
-    expect(html).toContain('Front-end developer e progettista di interfacce');
+    expect(html).toContain('Andrea Grillo');
+    expect(html).toContain('Junior Software Developer');
     expect(html).not.toContain('<iframe');
     expect(html).not.toContain('<script');
   });
@@ -57,18 +63,35 @@ describe('renderStatic', () => {
     expect(html.match(/class="skill-group"/g)).toHaveLength(profile.skills.length);
     expect(html.match(/class="timeline__item"/g)).toHaveLength(content.experiences.length);
     expect(html.match(/<article class="project-card/g)).toHaveLength(projects.length);
-    expect(html.match(/aria-labelledby="project-plate-[^"]+-title"/g)).toHaveLength(
-      projects.length,
-    );
-    expect(html).toContain('id="progetto-taccuino-di-viaggio"');
+    expect(html.match(/class="project-card__media"/g)).toHaveLength(projects.length);
+    expect(html).not.toContain('project-plate-');
+    expect(html).toContain('id="progetto-arbiter-desk"');
     expect(html).toContain('Web app');
+    expect(html).toContain('App');
     expect(html).toContain('In evidenza');
-    expect(html).toContain('Recapiti in arrivo');
-    expect(html).toContain('Atlante di fine estate · © 2026 Andrea Rossi');
+    expect(html).toContain('andreagrillo23122004@gmail.com');
+    expect(html).toContain('Scarica il CV in PDF');
+    expect(html).toContain('LinkedIn');
+    expect(html).not.toContain('Recapiti in arrivo');
+    expect(html).toContain('Atlante di fine estate · © 2026 Andrea Grillo');
   });
 
   it('non produce controlli o link finti quando i recapiti sono null', () => {
-    const html = renderStatic(content, { base: '/', year: 2026 });
+    const minimal: PortfolioContent = {
+      ...content,
+      profile: {
+        ...profile,
+        contacts: { email: null },
+        socials: { github: null, linkedin: null },
+        cvUrl: null,
+      },
+      projects: projects.map((project) => ({
+        ...project,
+        media: undefined,
+        links: { live: null, github: null },
+      })),
+    };
+    const html = renderStatic(minimal, { base: '/', year: 2026 });
 
     expect(html).not.toContain('channel-link');
     expect(html).not.toContain('class="text-link"');
@@ -79,6 +102,7 @@ describe('renderStatic', () => {
     expect(html).not.toContain('undefined');
     expect(html).not.toContain('target="_blank"');
     expect(html).not.toMatch(/\bautoplay\b/);
+    expect(html.match(/project-plate-[^"]+-title/g)).toHaveLength(projects.length * 2);
     for (const project of projects) {
       const dialog = getDialog(html, project.slug);
       expect(dialog).toContain('Demo e codice non pubblici al momento.');
@@ -94,8 +118,8 @@ describe('renderStatic', () => {
     );
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
 
-    expect(filterValues).toEqual(['all', 'web-app', 'app', 'tool', 'experiment']);
-    expect(html.match(/class="filter-chip"/g)).toHaveLength(5);
+    expect(filterValues).toEqual(['all', 'web-app', 'app']);
+    expect(html.match(/class="filter-chip"/g)).toHaveLength(3);
     expect(html).toContain(
       'data-project-filters role="group" aria-label="Filtra i progetti per categoria" hidden',
     );
@@ -116,10 +140,10 @@ describe('renderStatic', () => {
       expect(dialog).toContain('data-lenis-prevent');
       expect(dialog).toContain('Il problema');
       expect(dialog).toContain('La soluzione');
-      expect(dialog).toContain(project.problem);
-      expect(dialog).toContain(project.solution);
+      expect(dialog).toContain(escapeHtml(project.problem));
+      expect(dialog).toContain(escapeHtml(project.solution));
       expect(dialog).toContain('Stack');
-      expect(dialog).toContain(project.summary);
+      expect(dialog).toContain(escapeHtml(project.summary));
     }
 
     const mixed: PortfolioContent = {
@@ -131,7 +155,7 @@ describe('renderStatic', () => {
     const mixedHtml = renderStatic(mixed, { base: '/', year: 2026 });
     expect(
       [...mixedHtml.matchAll(/data-project-filter="([^"]+)"/g)].map((match) => match[1]),
-    ).toEqual(['all', 'web-app', 'tool']);
+    ).toEqual(['all', 'web-app', 'app', 'tool']);
 
     const single: PortfolioContent = {
       ...content,
@@ -151,41 +175,43 @@ describe('renderStatic', () => {
               media: [
                 {
                   type: 'image' as const,
-                  src: 'media/projects/taccuino-01.webp',
-                  alt: 'Mappa del taccuino',
-                  width: 1200,
-                  height: 800,
+                  src: 'media/projects/arbiter-desk-04.webp',
+                  alt: 'Area di lavoro di un torneo',
+                  width: 1920,
+                  height: 1038,
                 },
                 {
                   type: 'video' as const,
-                  src: 'media/projects/taccuino-demo.mp4',
-                  poster: 'media/projects/taccuino-poster.webp',
-                  alt: 'Dimostrazione del taccuino',
-                  width: 1200,
-                  height: 800,
+                  src: 'media/projects/arbiter-desk-demo.mp4',
+                  poster: 'media/projects/arbiter-desk-poster.webp',
+                  alt: 'Dimostrazione del torneo',
+                  width: 1920,
+                  height: 1038,
                   preload: 'none' as const,
                 },
               ],
               links: {
-                live: 'https://taccuino.example.org/',
-                github: 'https://github.com/grilloandrea/taccuino',
+                live: 'https://arbiter-desk.example.org/',
+                github: 'https://github.com/grilloandrea/arbiter-desk',
               },
             }
-          : project,
+          : index === 1
+            ? { ...project, media: undefined, links: { live: null, github: null } }
+            : project,
       ),
     };
     const html = renderStatic(rich, { base: '/my-portfolio/', year: 2026 });
-    const dialog = getDialog(html, 'taccuino-di-viaggio');
+    const dialog = getDialog(html, 'arbiter-desk');
 
     // Card: la prima voce immagine resta un <img> nativo lazy con src reale.
-    expect(html).toContain('src="/my-portfolio/media/projects/taccuino-01.webp"');
-    expect(dialog).toContain('data-lazy-src="/my-portfolio/media/projects/taccuino-01.webp"');
+    expect(html).toContain('src="/my-portfolio/media/projects/arbiter-desk-04.webp"');
+    expect(dialog).toContain('data-lazy-src="/my-portfolio/media/projects/arbiter-desk-04.webp"');
     expect(dialog).toContain('loading="lazy"');
     expect(dialog).toContain('decoding="async"');
-    expect(dialog).toContain('alt="Mappa del taccuino"');
-    expect(dialog).toContain('data-lazy-src="/my-portfolio/media/projects/taccuino-demo.mp4"');
+    expect(dialog).toContain('alt="Area di lavoro di un torneo"');
+    expect(dialog).toContain('data-lazy-src="/my-portfolio/media/projects/arbiter-desk-demo.mp4"');
     expect(dialog).toContain(
-      'data-lazy-poster="/my-portfolio/media/projects/taccuino-poster.webp"',
+      'data-lazy-poster="/my-portfolio/media/projects/arbiter-desk-poster.webp"',
     );
     expect(dialog).not.toMatch(/<img[^>]*\ssrc=/);
     expect(dialog).not.toMatch(/<video[^>]*\s(src|poster)=/);
@@ -196,16 +222,16 @@ describe('renderStatic', () => {
     expect(dialog).not.toContain('<iframe');
 
     expect(dialog).toContain('class="button button--primary"');
-    expect(dialog).toContain('href="https://taccuino.example.org/"');
+    expect(dialog).toContain('href="https://arbiter-desk.example.org/"');
     expect(dialog).toContain('class="button button--secondary"');
-    expect(dialog).toContain('href="https://github.com/grilloandrea/taccuino"');
+    expect(dialog).toContain('href="https://github.com/grilloandrea/arbiter-desk"');
     expect(dialog).toContain('target="_blank"');
     expect(dialog).toContain('rel="noopener noreferrer"');
     expect(dialog).not.toContain('Demo e codice non pubblici');
 
     expect(html.match(/data-lazy-video/g)).toHaveLength(1);
-    const placeholderDialog = getDialog(html, 'scaletta');
-    expect(placeholderDialog).toContain('project-dialog-plate-scaletta-title');
+    const placeholderDialog = getDialog(html, 'it-helpdesk');
+    expect(placeholderDialog).toContain('project-dialog-plate-it-helpdesk-title');
     expect(placeholderDialog).not.toContain('class="button button--');
 
     const videoPreview: PortfolioContent = {
@@ -217,11 +243,11 @@ describe('renderStatic', () => {
               media: [
                 {
                   type: 'video' as const,
-                  src: 'media/projects/taccuino-demo.mp4',
-                  poster: 'media/projects/taccuino-poster.webp',
-                  alt: 'Dimostrazione del taccuino',
-                  width: 1200,
-                  height: 800,
+                  src: 'media/projects/arbiter-desk-demo.mp4',
+                  poster: 'media/projects/arbiter-desk-poster.webp',
+                  alt: 'Dimostrazione del torneo',
+                  width: 1920,
+                  height: 1038,
                   preload: 'none' as const,
                 },
               ],
@@ -232,11 +258,11 @@ describe('renderStatic', () => {
     const videoHtml = renderStatic(videoPreview, { base: '/', year: 2026 });
     const cardRegion =
       videoHtml.match(
-        /<article[^>]*data-project-card="taccuino-di-viaggio"[^>]*>[\s\S]*?<\/article>/,
+        /<article[^>]*data-project-card="arbiter-desk"[^>]*>[\s\S]*?<\/article>/,
       )?.[0] ?? '';
     expect(cardRegion).toContain('<video class="project-card__media"');
-    expect(cardRegion).toContain('src="/media/projects/taccuino-demo.mp4"');
-    expect(cardRegion).toContain('data-lazy-poster="/media/projects/taccuino-poster.webp"');
+    expect(cardRegion).toContain('src="/media/projects/arbiter-desk-demo.mp4"');
+    expect(cardRegion).toContain('data-lazy-poster="/media/projects/arbiter-desk-poster.webp"');
     expect(cardRegion).not.toMatch(/<video[^>]*\sposter=/);
     expect(cardRegion).toContain('preload="none"');
     expect(cardRegion).toContain('controls');
@@ -249,10 +275,10 @@ describe('renderStatic', () => {
       ...content,
       profile: {
         ...profile,
-        contacts: { email: 'andrea.rossi@studio.it' },
+        contacts: { email: 'andreagrillo23122004@gmail.com' },
         socials: {
           github: 'https://github.com/grilloandrea',
-          linkedin: 'https://www.linkedin.com/in/andrea-rossi',
+          linkedin: 'https://www.linkedin.com/in/andrea-grillo-mi/',
         },
         cvUrl: 'cv/cv.pdf',
       },
@@ -263,15 +289,15 @@ describe('renderStatic', () => {
               media: [
                 {
                   type: 'image' as const,
-                  src: 'media/projects/taccuino-01.webp',
-                  alt: 'Mappa del taccuino',
-                  width: 1200,
-                  height: 800,
+                  src: 'media/projects/arbiter-desk-04.webp',
+                  alt: 'Area di lavoro di un torneo',
+                  width: 1920,
+                  height: 1038,
                 },
               ],
               links: {
-                live: 'https://taccuino.example.org/',
-                github: 'https://github.com/grilloandrea/taccuino',
+                live: 'https://arbiter-desk.example.org/',
+                github: 'https://github.com/grilloandrea/arbiter-desk',
               },
             }
           : project,
@@ -280,12 +306,12 @@ describe('renderStatic', () => {
 
     const html = renderStatic(rich, { base: '/my-portfolio/', year: 2026 });
 
-    expect(html).toContain('href="mailto:andrea.rossi@studio.it"');
+    expect(html).toContain('href="mailto:andreagrillo23122004@gmail.com"');
     expect(html).toContain('data-channel="email"');
-    expect(html).toContain('data-copy-email="andrea.rossi@studio.it"');
+    expect(html).toContain('data-copy-email="andreagrillo23122004@gmail.com"');
     expect(html).toContain('aria-label="Copia indirizzo email"');
     expect(html).toContain('data-copy-feedback role="status" aria-live="polite" hidden');
-    expect(html).toContain('src="/my-portfolio/media/projects/taccuino-01.webp"');
+    expect(html).toContain('src="/my-portfolio/media/projects/arbiter-desk-04.webp"');
     expect(html).toContain('href="/my-portfolio/cv/cv.pdf"');
     expect(html).toContain('data-channel="cv"');
     expect(html).toContain('download');
@@ -302,19 +328,20 @@ describe('renderStatic', () => {
     const html = renderStatic(content, { base: '/', year: 2026 });
 
     // Reveal una tantum: blocchi editoriali marcati, ma nessuno stato nascosto senza JS.
-    expect(html.match(/\sdata-reveal(?=[\s>])/g)?.length).toBe(18);
+    expect(html.match(/\sdata-reveal(?=[\s>])/g)?.length).toBe(17);
     expect(html).not.toContain('data-reveal-state');
     expect(html).not.toContain('data-motion');
 
     // Filtri: pulsanti collegati alla griglia, contatore annunciato per intero, stato vuoto nascosto.
     expect(html).toContain('id="progetti-elenco" data-project-grid');
-    expect(html.match(/aria-controls="progetti-elenco"/g)).toHaveLength(5);
+    expect(html.match(/aria-controls="progetti-elenco"/g)).toHaveLength(3);
     expect(html).toContain('data-project-count aria-live="polite" aria-atomic="true"');
     expect(html).toContain('data-project-empty hidden>Nessun progetto in questa categoria.');
 
-    // Sottolineature animate: solo sul link reale del footer (placeholder senza link progetto).
-    expect(html.match(/class="link-underline"/g)).toHaveLength(1);
+    // Sottolineature animate: footer + link reali delle card (GitHub e demo IT Helpdesk).
+    expect(html.match(/class="link-underline"/g)).toHaveLength(5);
     expect(html).toContain('<span class="link-underline">Torna all’inizio</span>');
+    expect(html).toContain('<span class="link-underline">Codice su GitHub</span>');
 
     const rich: PortfolioContent = {
       ...content,
@@ -323,8 +350,8 @@ describe('renderStatic', () => {
           ? {
               ...project,
               links: {
-                live: 'https://taccuino.example.org/',
-                github: 'https://github.com/grilloandrea/taccuino',
+                live: 'https://arbiter-desk.example.org/',
+                github: 'https://github.com/grilloandrea/arbiter-desk',
               },
             }
           : project,
@@ -356,12 +383,64 @@ describe('injectPortfolioHtml e head', () => {
 
     expect(html).not.toContain('<!--app-head-->');
     expect(html).not.toContain('<!--app-html-->');
+    expect(html).toContain('<title>Andrea Grillo — Junior Software Developer</title>');
+    expect(html).toContain('<meta name="robots" content="index, follow" />');
+    expect(html).not.toContain('noindex');
     expect(html).toContain(
-      '<title>Andrea Rossi — Front-end developer e progettista di interfacce</title>',
+      '<meta property="og:title" content="Andrea Grillo — Junior Software Developer" />',
     );
-    expect(html).toContain('<meta name="robots" content="noindex" />');
+    expect(html).toContain('<meta property="og:locale" content="it_IT" />');
+    expect(html).toContain('<meta name="twitter:card" content="summary" />');
+    expect(html).toContain('<script type="application/ld+json">');
+    expect(html).toContain('"@type":"Person"');
+    expect(html).toContain('"name":"Andrea Grillo"');
+    expect(html).toContain('"email":"andreagrillo23122004@gmail.com"');
+    expect(html).toContain('"sameAs":["https://www.linkedin.com/in/andrea-grillo-mi/"]');
+    expect(html).not.toContain('rel="canonical"');
+    expect(html).not.toContain('property="og:url"');
+    expect(html).not.toContain('property="og:image"');
+    expect(html).not.toContain('name="twitter:image"');
     expect(html).toContain('<header class="site-header"');
-    expect(renderHeadTags(content)).toContain('Andrea Rossi');
+    expect(renderHeadTags(content)).toContain('Andrea Grillo');
+  });
+
+  it('attiva canonical, Open Graph assoluto, JSON-LD url/image e sitemap solo con siteUrl', () => {
+    const withSite: PortfolioContent = {
+      ...content,
+      profile: { ...profile, siteUrl: 'https://portfolio.example.org/my-portfolio' },
+    };
+    const head = renderHeadTags(withSite);
+
+    expect(head).toContain(
+      '<link rel="canonical" href="https://portfolio.example.org/my-portfolio/" />',
+    );
+    expect(head).toContain(
+      '<meta property="og:url" content="https://portfolio.example.org/my-portfolio/" />',
+    );
+    expect(head).toContain(
+      '<meta property="og:image" content="https://portfolio.example.org/my-portfolio/og.png" />',
+    );
+    expect(head).toContain('<meta property="og:image:width" content="1200" />');
+    expect(head).toContain('<meta property="og:image:height" content="630" />');
+    expect(head).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(head).toContain(
+      '<meta name="twitter:image" content="https://portfolio.example.org/my-portfolio/og.png" />',
+    );
+    expect(head).toContain('"url":"https://portfolio.example.org/my-portfolio/"');
+    expect(head).toContain('"image":"https://portfolio.example.org/my-portfolio/og.png"');
+
+    expect(renderSitemap(withSite)).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        '  <url>',
+        '    <loc>https://portfolio.example.org/my-portfolio/</loc>',
+        '  </url>',
+        '</urlset>',
+        '',
+      ].join('\n'),
+    );
+    expect(renderSitemap(content)).toBeNull();
   });
 
   it('fallisce se il template perde i segnaposto', () => {

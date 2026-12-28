@@ -6,18 +6,23 @@ const AXE_PATH = require.resolve('axe-core/axe.min.js');
 
 export const STOPS = ['hero', 'about', 'experience', 'projects', 'contact'] as const;
 
-export const PROJECT_SLUGS = [
-  'taccuino-di-viaggio',
-  'scaletta',
-  'erbario-di-quartiere',
-  'trame',
-] as const;
+export const PROJECT_SLUGS = ['arbiter-desk', 'it-helpdesk', 'rmp'] as const;
 
 export const CATEGORY_FILTERS = [
-  { value: 'web-app', label: 'Web app', slug: 'taccuino-di-viaggio' },
-  { value: 'app', label: 'App installabile', slug: 'erbario-di-quartiere' },
-  { value: 'tool', label: 'Strumento', slug: 'scaletta' },
-  { value: 'experiment', label: 'Esperimento', slug: 'trame' },
+  {
+    value: 'web-app',
+    label: 'Web app',
+    visible: ['it-helpdesk', 'rmp'],
+    hidden: ['arbiter-desk'],
+    count: '2 di 3 progetti · Web app',
+  },
+  {
+    value: 'app',
+    label: 'App',
+    visible: ['arbiter-desk'],
+    hidden: ['it-helpdesk', 'rmp'],
+    count: '1 di 3 progetti · App',
+  },
 ] as const;
 
 export interface ConsoleGuard {

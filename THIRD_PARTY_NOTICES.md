@@ -39,8 +39,9 @@ includono il testo della licenza. I font vengono serviti localmente dalla build.
 
 ## Note
 
-- Le licenze saranno riviste a ogni nuova dipendenza; i testi completi saranno copiati in
-  `dist/licenses` dallo script di release (Prompt #13).
+- Le licenze sono riviste a ogni nuova dipendenza; `npm run build` esegue
+  `scripts/copy-licenses.mjs` e copia questo file e i testi delle licenze dirette in
+  `dist/licenses/` (cartella generata, non versionata).
 - Questo file elenca le dipendenze dirette; non sostituisce le licenze dei pacchetti transitivi.
 - Playwright, axe-core e Lighthouse sono strumenti di sviluppo/test: non entrano nel bundle del
   sito. I browser Chromium/Chrome scaricati da Playwright restano nella cache utente e non sono

@@ -2050,6 +2050,7 @@ html.is-scroll-locked .scene-host {
 
   .project-dialog__media-column {
     align-self: stretch;
+    background: var(--color-paper);
     border-right: 1px solid var(--color-line);
     border-bottom: 0;
   }

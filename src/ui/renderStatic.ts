@@ -56,17 +56,129 @@ function formatLinkLabel(url: string): string {
   }
 }
 
-/** Titolo, descrizione e robots finché i contenuti sono placeholder (#13). */
+function normalizeSiteUrl(siteUrl: string | null): string | null {
+  if (!siteUrl) {
+    return null;
+  }
+  try {
+    const url = new URL(siteUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return null;
+    }
+    url.hash = '';
+    url.search = '';
+    if (!url.pathname.endsWith('/')) {
+      url.pathname += '/';
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function buildDescription(profile: Profile): string {
+  return `${profile.name} — ${profile.role}. Portfolio personale con progetti, esperienze, competenze, CV scaricabile e contatti.`;
+}
+
+function buildPersonJsonLd(
+  content: PortfolioContent,
+  canonical: string | null,
+  ogImage: string | null,
+): string {
+  const { profile } = content;
+  const sameAs = [profile.socials.github, profile.socials.linkedin].filter(
+    (url): url is string => url !== null,
+  );
+  const data: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: profile.name,
+    jobTitle: profile.role,
+    description: buildDescription(profile),
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: profile.location,
+      addressCountry: 'IT',
+    },
+  };
+
+  if (profile.contacts.email) {
+    data.email = profile.contacts.email;
+  }
+  if (sameAs.length > 0) {
+    data.sameAs = sameAs;
+  }
+  if (canonical) {
+    data.url = canonical;
+  }
+  if (ogImage) {
+    data.image = ogImage;
+  }
+
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+}
+
+/** Titolo, descrizione, Open Graph, JSON-LD Person e canonical condizionato a siteUrl. */
 export function renderHeadTags(content: PortfolioContent): string {
   const { profile } = content;
   const title = `${profile.name} — ${profile.role}`;
-  const description = `${profile.name} — ${profile.role}. Profilo, esperienze, progetti personali e contatti.`;
-
-  return [
+  const description = buildDescription(profile);
+  const canonical = normalizeSiteUrl(profile.siteUrl);
+  const ogImage = canonical ? new URL('og.png', canonical).toString() : null;
+  const tags = [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
-    '<meta name="robots" content="noindex" />',
-  ].join('\n    ');
+    '<meta name="robots" content="index, follow" />',
+    '<meta property="og:type" content="website" />',
+    '<meta property="og:locale" content="it_IT" />',
+    `<meta property="og:site_name" content="${escapeHtml(profile.name)}" />`,
+    `<meta property="og:title" content="${escapeHtml(title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(description)}" />`,
+    `<meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}" />`,
+    `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+  ];
+
+  if (canonical && ogImage) {
+    tags.push(
+      `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
+      `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
+      `<meta property="og:image" content="${escapeHtml(ogImage)}" />`,
+      '<meta property="og:image:type" content="image/png" />',
+      '<meta property="og:image:width" content="1200" />',
+      '<meta property="og:image:height" content="630" />',
+      `<meta property="og:image:alt" content="${escapeHtml(title)}" />`,
+      `<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`,
+      `<meta name="twitter:image:alt" content="${escapeHtml(title)}" />`,
+    );
+  }
+
+  tags.push(
+    `<script type="application/ld+json">${buildPersonJsonLd(content, canonical, ogImage)}</script>`,
+  );
+
+  return tags.join('\n    ');
+}
+
+/** Sitemap con la sola home: emessa in build quando `siteUrl` è valorizzato. */
+export function renderSitemap(content: PortfolioContent): string | null {
+  const canonical = normalizeSiteUrl(content.profile.siteUrl);
+  if (!canonical) {
+    return null;
+  }
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    '  <url>',
+    `    <loc>${escapeHtml(canonical)}</loc>`,
+    '  </url>',
+    '</urlset>',
+    '',
+  ].join('\n');
 }
 
 /** Inserisce head e corpo prerenderizzati nel template `index.html`. */
@@ -271,10 +383,16 @@ function renderExperienceBody(experiences: readonly Experience[]): string {
 
 function renderExperienceItem(entry: Experience): string {
   const titleId = `experience-${entry.id}-title`;
-  const highlights = entry.highlights
-    .map((highlight) => `<li>${escapeHtml(highlight)}</li>`)
-    .join('');
-  const stack = entry.stack.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+  const highlights = entry.highlights?.length
+    ? `<ul class="timeline__highlights" role="list">${entry.highlights
+        .map((highlight) => `<li>${escapeHtml(highlight)}</li>`)
+        .join('')}</ul>`
+    : '';
+  const stack = entry.stack?.length
+    ? `<ul class="tag-list" role="list" aria-label="Stack: ${escapeHtml(entry.company)}">${entry.stack
+        .map((item) => `<li>${escapeHtml(item)}</li>`)
+        .join('')}</ul>`
+    : '';
 
   return `<li class="timeline__item" data-reveal>
             <div class="timeline__aside">
@@ -286,8 +404,8 @@ function renderExperienceItem(entry: Experience): string {
               <p class="timeline__company">${escapeHtml(entry.company)}</p>
               <h3 class="timeline__role" id="${titleId}">${escapeHtml(entry.role)}</h3>
               <p class="timeline__summary">${escapeHtml(entry.summary)}</p>
-              <ul class="timeline__highlights" role="list">${highlights}</ul>
-              <ul class="tag-list" role="list" aria-label="Stack: ${escapeHtml(entry.company)}">${stack}</ul>
+              ${highlights}
+              ${stack}
             </article>
           </li>`;
 }

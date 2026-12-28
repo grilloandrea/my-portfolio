@@ -1,44 +1,67 @@
 import type { Profile } from './types.ts';
 
 export const profile = {
-  name: 'Andrea Rossi',
-  role: 'Front-end developer e progettista di interfacce',
-  location: 'Bologna, Italia',
-  availability: 'Disponibile per collaborazioni ibride o da remoto',
+  name: 'Andrea Grillo',
+  role: 'Junior Software Developer',
+  location: 'Arluno (MI), Italia',
+  availability: null,
   bio: [
-    'Progetto e sviluppo interfacce web dal 2021, muovendomi tra design e codice. Mi piace partire dalle persone e dai loro compiti: prima capisco dove si perdono, poi tolgo attrito.',
-    'Negli ultimi anni mi sono concentrato su design system, accessibilità e prestazioni, senza perdere di vista il tono editoriale di un prodotto. Lavoro bene in team piccoli, dove si decide in fretta e si documenta ciò che si costruisce.',
+    'Persona determinata, curiosa e appassionata di tecnologia e programmazione. Mi piace imparare e affrontare sfide complesse, con costanza e attenzione al miglioramento continuo.',
+    'Dopo il diploma in Informatica e Telecomunicazioni e il percorso Software Architect Specialist, ho lavorato come Junior Software Developer in Everience. Cerco di crescere nel settore IT mettendo in pratica le competenze, collaborando in team e contribuendo allo sviluppo tecnologico.',
   ],
   skills: [
     {
-      id: 'interfacce',
-      title: 'Interfacce e front-end',
-      items: ['HTML semantico', 'CSS moderno e layout responsivo', 'TypeScript', 'React', 'Vite'],
-    },
-    {
-      id: 'design-system',
-      title: 'Design system e accessibilità',
-      items: ['Design token', 'Componenti riutilizzabili', 'WCAG 2.2', 'Test da tastiera', 'Figma'],
-    },
-    {
-      id: 'qualita',
-      title: 'Qualità e strumenti',
+      id: 'linguaggi-sviluppo',
+      title: 'Linguaggi e sviluppo',
       items: [
-        'Vitest',
-        'Playwright',
-        'Git e GitHub Actions',
-        'Web performance',
-        'Revisione del codice',
+        'HTML',
+        'CSS',
+        'JavaScript',
+        'Java',
+        'React JS',
+        'Node JS',
+        'Angular',
+        'Python',
+        'PHP',
       ],
+    },
+    {
+      id: 'dati-progettazione',
+      title: 'Dati e progettazione',
+      items: [
+        'Database relazionali e non',
+        'DBMS e SQL',
+        'Analisi e progettazione',
+        'Diagrammi E-R',
+        'Query',
+        'Debug e risoluzione problemi',
+      ],
+    },
+    {
+      id: 'strumenti-metodo',
+      title: 'Strumenti e metodo',
+      items: [
+        'Office suite',
+        'Canva',
+        'Pensiero critico',
+        'Lavoro in team',
+        'Gestione del tempo',
+        'Organizzazione delle attività',
+      ],
+    },
+    {
+      id: 'lingue',
+      title: 'Lingue',
+      items: ['Italiano (madrelingua)', 'Inglese B2 (Cambridge English)'],
     },
   ],
   contacts: {
-    email: null,
+    email: 'andreagrillo23122004@gmail.com',
   },
   socials: {
     github: null,
-    linkedin: null,
+    linkedin: 'https://www.linkedin.com/in/andrea-grillo-mi/',
   },
   siteUrl: null,
-  cvUrl: null,
+  cvUrl: 'cv/cv.pdf',
 } as const satisfies Profile;

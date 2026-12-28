@@ -211,8 +211,12 @@ function validateExperiences(entries: readonly Experience[], issues: ValidationI
     validateText(issues, `${path}.period`, entry.period);
     validateText(issues, `${path}.location`, entry.location);
     validateText(issues, `${path}.summary`, entry.summary);
-    validateStringList(issues, `${path}.highlights`, entry.highlights);
-    validateStringList(issues, `${path}.stack`, entry.stack);
+    if (entry.highlights !== undefined) {
+      validateStringList(issues, `${path}.highlights`, entry.highlights);
+    }
+    if (entry.stack !== undefined) {
+      validateStringList(issues, `${path}.stack`, entry.stack);
+    }
   });
 }
 
